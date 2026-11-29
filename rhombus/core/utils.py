@@ -110,6 +110,8 @@ def check_type(value: Any, annotation: Annotation) -> bool:
     if isinstance(annotation, type):
         if annotation is float and isinstance(value, int):
             return True
+        if annotation is int and isinstance(value, float) and value.is_integer():
+            return True
         
         if issubclass(annotation, enum.Enum):
             return isinstance(value, annotation) or value in [e.value for e in annotation]

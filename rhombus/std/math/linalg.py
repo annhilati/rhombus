@@ -9,11 +9,13 @@ and handle calculations with them under the hood.
 
 __all__ = [
     "DensityVector",
-    "DensityMatrix",
     "crossP",
     "dotP",
+    "norm",
+    "DensityMatrix",
     "transpose",
     "transform",
+    "det",
 ]
 
 
@@ -27,6 +29,7 @@ from rhombus.std.builtin import Density, AnyDensity
 
 
 class DensityVector:
+    """The **`DensityVector`** type represents a mathmatical vector described by multiple density functions."""
     values: tuple[Density, ...]
 
     @overload
@@ -62,6 +65,12 @@ class DensityVector:
     def map(self, df: Callable[[Density], Density]) -> Self:
         """Transforms each value of the vector separately."""
         return DensityVector(df(d) for d in self.values)
+    
+    
+    @classmethod
+    def splat(cls, df: AnyDensity, dims: int = 3) -> DensityVector:
+        """Creates a new vector that has equal values for all components."""
+        return DensityVector(Density(df) for i in range(dims))
     
     
     # ======// Attribute Sugar //================================================================//
@@ -134,14 +143,14 @@ class DensityVector:
 
 def dotP(vec1: DensityVector, vec2: DensityVector) -> Density:
     if vec1.dims != vec2.dims:
-        raise ValueError(f"Both vectors must have same amount of dimensions (not {vec1.dims} and {vec2.dims})")
+        raise ValueError(f"Both vectors must have same number of dimensions (not {vec1.dims} and {vec2.dims})")
     from rhombus.std.math import sum
-    return sum(vec1[i] * vec2[i] for i in range(vec1.dims))
+    return sum(*(vec1[i] * vec2[i] for i in range(vec1.dims)))
 
 
 def crossP(vec1: DensityVector, vec2: DensityVector) -> DensityVector:
     if vec1.dims != vec2.dims != 3:
-        raise ValueError(f"Cross product is only defined for 3 dimensions (not {vec1.dims} and {vec2.dims})")
+        raise ValueError(f"Cross product is only defined for 3 dimensions (not {vec1.dims} or {vec2.dims})")
     return DensityVector(
         vec1[1] * vec2[2] - vec1[2] * vec2[1],
         vec1[2] * vec2[0] - vec1[0] * vec2[2],
@@ -158,6 +167,7 @@ def norm(vec: DensityVector) -> Density:
 
 
 class DensityMatrix:
+    """The **`DensityMatrix`** type represents a mathmatical matrix described by multiple density functions."""
     rows: tuple[DensityVector, ...]
 
     @overload
@@ -200,6 +210,16 @@ class DensityMatrix:
     
     def __repr__(self) -> str:
         return f"{type(self).__name__}({', '.join(repr(r) for r in self.rows)})"
+    
+    def submatrix(self, i: int, j: int) -> DensityMatrix:
+        nrows, ncols = self.shape
+        if not (0 <= i < nrows and 0 <= j < ncols):
+            raise ValueError(f"Cannot eliminate row {i} and column {j} when matrix has dimensions {nrows} and {ncols}")
+        return DensityMatrix(
+            DensityVector(self[ii][jj] for jj in range(ncols) if jj != j)
+            for ii in range(nrows)
+            if ii != i
+        )
 
 
     # ======// Operations //=====================================================================//
@@ -280,8 +300,9 @@ def transform(vec: DensityVector, mat: DensityMatrix) -> DensityVector:
         raise ValueError(
             f"Matrix columns ({mat.shape[1]}) must match vector dimensions ({vec.dims})"
         )
+    from rhombus.std.math import sum
     return DensityVector(
-        sum(mat[i][j] * vec[j] for j in range(mat.shape[1]))
+        sum(*(mat[i][j] * vec[j] for j in range(mat.shape[1])))
         for i in range(mat.shape[0])
     )
 
@@ -293,3 +314,21 @@ def transpose(mat: DensityMatrix) -> DensityMatrix:
         DensityVector(mat.rows[i][j] for i in range(nrows))
         for j in range(ncols)
     )
+    
+    
+def det(mat: DensityMatrix) -> Density:
+    """Calculates the determinant of a matrix."""
+    nrows, ncols = mat.shape
+    if nrows != ncols:
+        raise ValueError("Can only calculate determinant for square matrices")
+    
+    if (n := nrows) == 1:
+        return mat[0][0]
+    elif n == 2:
+        return mat[0][0] * mat[1][1] - mat[0][1] * mat[1][0]
+    elif n == 3:
+        return mat[0][0] * mat[1][1] * mat[2][2] + mat[0][1] * mat[1][2] * mat[2][0] + mat[0][2] * mat[1][0] * mat[2][1] - mat[2][0] * mat[1][1] * mat[0][2] - mat[2][1] * mat[1][2] * mat[0][0] - mat[2][2] * mat[1][0] * mat[0][1]
+    elif n == 4:
+        return mat[0][0] * det(mat.submatrix(0, 0)) - mat[0][1] * det(mat.submatrix(0, 1)) + mat[0][2] * det(mat.submatrix(0, 2)) - mat[0][3] * det(mat.submatrix(0, 3))
+    else:
+        raise NotImplementedError

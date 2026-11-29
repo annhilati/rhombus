@@ -23,7 +23,7 @@ title: Style Guide
 2. **Details**: If needed, text with an extended explanation of the behaviour.
     May contain hyperlinks, lists, tables and code examples. 
 3. **Admonitions**: Additional notices. E.g.:
-    - Version restrictions with **INFO**
+    - Version restrictions with **INFO**. Latest to oldest
     - Unexpected behaviour with **NOTE**
     - Usage advice with **TIP**
     - Aspects to be cautious of with **WARNING**

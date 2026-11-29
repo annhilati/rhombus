@@ -324,8 +324,8 @@ class Density:
     
     def info(self):
         """Build the density function model and Provides information about the number of nodes it contains."""
-        from rhombus.engine import df_size_info
-        return df_size_info(self.build())
+        from rhombus.engine import analyze_complexity
+        return analyze_complexity(self.build())
 
 
     # =====// Safety //==========================================================================//

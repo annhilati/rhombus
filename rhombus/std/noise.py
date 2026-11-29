@@ -281,7 +281,6 @@ def weird_scaled_sampler(
 # ======// Random Samplers //================================================================//
 
 
-# TODO: make uniform distribution optional?
 @macro
 def random(a: AnyDensity = 0, b: AnyDensity = 1, *, uniform: bool = True, key: str = ...) -> Density:
     """Returns a uniformly random number that is different for all coordinates.
@@ -340,8 +339,8 @@ def cellular_noise(
 
     Parameters:
         scale (int): Average diameter of a cell.
-        dim ("xz" | "xyz"): Whether to sample the noise only on the horizontal plane or in all three dimensions.
-        return_type ("distance" | "value"): Whether the sampled value is the distance to the cell center or the cell's value.
+        dim ("xz" | "xyz"): Whether to sample the noise only in the horizontal plane or in all three dimensions.
+        return_type ("distance" | "value"): Whether the sampled value is the relative distance to the cell center or the cell's value.
         jitter (float between 0 and 1): What portion of the scale cell centers can deviate.
         upscale_cell_size (int): Reduces the number of samples to increase performance, but in trade for precision.
     """
@@ -352,11 +351,13 @@ def cellular_noise(
 
     max_jitter = (scale / 2) * jitter
 
-    # deactivate uniform to save performance
-    jx_noise  = random(-1, 1, uniform=False)
-    jz_noise  = random(-1, 1, uniform=False)
-    jy_noise  = random(-1, 1, uniform=False) # only needed if dim == 3
-    val_noise = random(-1, 1, uniform=False) # only needed if return_type == "value"
+    # New randoms for all axes. Deactivate uniform to save performance
+    jitter_random = math.linalg.DensityVector(
+        random(-1, 1, uniform=False),
+        random(-1, 1, uniform=False),
+        random(-1, 1, uniform=False)
+    )
+    val_random = random(-1, 1, uniform=True)
 
     def nn_upscale(df: Density, cx: int, cy: int, cz: int) -> Density:
         if cx == 1 and cy == 1 and cz == 1:
@@ -377,10 +378,10 @@ def cellular_noise(
 
     # Cached coordinates (~30 reuses per block)
     coords_cached = math.linalg.DensityVector(
-        caching.cache(coords.x()),
-        caching.cache(coords.y()) if dim == "xyz" else 0,
-        caching.cache(coords.z()),
-    )
+        coords.x(),
+        coords.y(),
+        coords.z(),
+    ).map(lambda c: caching.cache(c))
     
     def get_jitter(n: Density, cx: AnyDensity, cy: AnyDensity, cz: AnyDensity) -> Density:
         # No `cache()` inside `domain_pin`: `domain_pin` (`minecraft:domain_warp`) samples
@@ -406,8 +407,8 @@ def cellular_noise(
                 )
 
                 dj = math.linalg.DensityVector(
-                    get_jitter(jx_noise, center.u, 0, center.v),
-                    get_jitter(jz_noise, center.u, 0, center.v),
+                    get_jitter(jitter_random.x, center.u, 0, center.v),
+                    get_jitter(jitter_random.z, center.u, 0, center.v),
                 )
 
                 delta = center + dj - coords_cached.xz
@@ -417,7 +418,7 @@ def cellular_noise(
                 distances_sq.append(dist_sq)
 
                 if return_type == "value":
-                    val = nn_upscale(coords.domain_pin(val_noise, x=center.u, y=0, z=center.v), cell_xz, cell_y, cell_xz)
+                    val = nn_upscale(coords.domain_pin(val_random, x=center.u, y=0, z=center.v), cell_xz, cell_y, cell_xz)
                     cell_values.append(Density.partitioned(val))
                     
     else:
@@ -432,9 +433,9 @@ def cellular_noise(
                     )
                     
                     dj = math.linalg.DensityVector(
-                        get_jitter(jx_noise, center.x, center.y, center.z),
-                        get_jitter(jy_noise, center.x, center.y, center.z),
-                        get_jitter(jz_noise, center.x, center.y, center.z),
+                        get_jitter(jitter_random.x, center.x, center.y, center.z),
+                        get_jitter(jitter_random.y, center.x, center.y, center.z),
+                        get_jitter(jitter_random.z, center.x, center.y, center.z),
                     )
 
                     delta = center + dj - coords_cached
@@ -444,7 +445,7 @@ def cellular_noise(
                     distances_sq.append(dist_sq)
 
                     if return_type == "value":
-                        val = nn_upscale(coords.domain_pin(val_noise, x=center.x, y=center.y, z=center.z), cell_xz, cell_y, cell_xz)
+                        val = nn_upscale(coords.domain_pin(val_random, x=center.x, y=center.y, z=center.z), cell_xz, cell_y, cell_xz)
                         cell_values.append(Density.partitioned(val))
 
     min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))

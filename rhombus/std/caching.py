@@ -17,14 +17,14 @@ from rhombus.std.builtin.macros import macro, implementation
 import rhombus.library.vanilla.types as vt
 import rhombus.library.vanilla.legacy_types as lt
 
-from rhombus.engine import node_caching_transformer, Conditions
+from rhombus import engine
 
 
 @macro
 def cache(df: AnyDensity) -> Density:
     """If this density function is referenced repeatedly, it is only computed once per block position.
 
-    **TIP:** Also consider `caching.optimize()` to automatically cache recurring parts in a `Density`.
+    **TIP:** Also consider `caching.optimize()` to automatically cache recurring parts of a density function.
     
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#cache)
@@ -131,26 +131,30 @@ def upscale(
     y_mode: Literal["nearest_neighbor", "interpolate_linear", "interpolate_cosine", "interpolate_cubic", "b_spline_cubic"] = "interpolate_linear",
     z_mode: Literal["nearest_neighbor", "interpolate_linear", "interpolate_cosine", "interpolate_cubic", "b_spline_cubic"] = "interpolate_linear",
 ) -> Density:
-    # TODO: extend technical explanation
     """Samples the input function at a reduced resolution, and interpolates on each axis with the specified modes.
     
     ### Modes:
-    - `nearest_neighbor` (1 sample) 
-    - `interpolate_linear` (2 samples) 
-    - `interpolate_cosine` (2 samples) 
-    - `interpolate_cubic` (4 samples) 
-    - `b_spline_cubic` (4 samples) 
+    - `nearest_neighbor`: Samples once at each cell start (per axis). Does not interpolate. Values are equal for all coordinates in the cell.
+    - `interpolate_linear`: Samples once at each cell's start and end (per axis).
+        Interpolates piecewise with linear functions. Thus across cells the derivative will jump.
+    - `interpolate_cosine`: Samples once at each cell's start and end (per axis).
+        Interpolates piecewise with half a period cosine functions, where the two points have a derivative of `0`.
+    - `interpolate_cubic`: Samples at the start of the previous cell, the current
+        cell and two cells ahead (per axis). Interpolates piecewise with Catmuul-Rom splines.
+    - `b_spline_cubic`: Samples at the start of the previous cell, the current
+        cell and two cells ahead (per axis). Interpolates piecewise with uniform cubic B-splines.
+        Values are slightly deviated from, but transitions across multiple cells are smooth.
     
     Upscaling is performed by axis in order: X, Z, then Y (Z, X, then Y before datapack version 128.1).
 
+    **INFO:** Mode specifications only take effect starting with datapack version 125.
+    
     **INFO:** Cell size specifications only take effect starting with datapack version 118.
     For versions below, the cell size is derived from the noise settings. The effective cell sizes for the vanilla dimensions are (in X-Y-Z order):
     - Overworld: 4×8×4
     - Nether: 4×8×4
     - The End: 8×4×8
     
-    **INFO:** Mode specifications only take effect starting with datapack version 125.
-
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#upscale)
     """
@@ -205,16 +209,16 @@ def optimize(
         target_types = ()
     
     conditions = [
-        Conditions.occurrences_satisfy(lambda n: n >= min_occurances),
+        engine.Conditions.occurrences_satisfy(lambda n: n >= min_occurances),
             # check number of occurances first because it is a lot cheaper and can break by short circuit
-        Conditions.size_satisfies(lambda n: n >= min_size),
+        engine.Conditions.size_satisfies(lambda n: n >= min_size),
     ]
     
     if (targets_list := [n.AST for n in targets if isinstance(n, Density)]):
-        conditions.append(Conditions.is_one_of(targets_list))
+        conditions.append(engine.Conditions.is_one_of(targets_list))
         
     if (target_types_list := [t for t in target_types]):
-        conditions.append(Conditions.is_of_type(target_types_list))
+        conditions.append(engine.Conditions.is_of_type(target_types_list))
         
     transformer: Callable[[DensityFunction], DensityFunction] = lambda node: Reference(
         "rhombus:generated/" + JSON_hash(node.serialize_toplevel()),
@@ -222,7 +226,7 @@ def optimize(
     )
         
     return Density(
-        node_caching_transformer(
+        engine.node_caching_transformer(
             df.build(),
             *conditions,
             transformer=transformer

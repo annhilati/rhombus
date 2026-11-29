@@ -1,18 +1,68 @@
-__all__ = ["count_node_values", "df_size_info", "DensityFunctionComplexityInfo"]
+__all__ = [
+    "count_node_values",
+    "analyze_complexity",
+    "DensityFunctionComplexityInfo",
+    "NewDensityFunctionComplexityInfo",
+    "DensityFunctionStats",
+    "DatapackResourceStats",
+    "NodeGroupStats",
+]
 
 
+from dataclasses import dataclass, field
 from typing import NamedTuple, Any
 
-from rhombus.core import DatapackNode, DensityFunction, Reference, walk
+from rhombus.core import (
+    DatapackNode,
+    DensityFunction,
+    DatapackResource,
+    CodecStruct,
+    Reference,
+    walk,
+)
 import rhombus.library.vanilla.types as vt
 
-# TODO: Count octaves
-# TODO: Add path-like nested number statistics
+
 class DensityFunctionComplexityInfo(NamedTuple):
     toplevel_nodes: int
     unique_cached_nodes: int
     unique_unknown_references: int
     total_unknown_references: int
+
+
+@dataclass
+class DensityFunctionStats:
+    effective: int = 0
+    total: int = 0
+    effective_counts: dict[type[DensityFunction], int] = field(default_factory=dict)
+    total_counts: dict[type[DensityFunction], int] = field(default_factory=dict)
+    defined_references: int = 0
+    defined_reference_uses: int = 0
+    unknown_references: int = 0
+    unknown_reference_uses: int = 0
+
+
+@dataclass
+class DatapackResourceStats:
+    unique_definitions: int = 0
+    definition_uses: int = 0
+    unique_unknown_references: int = 0
+    unknown_reference_uses: int = 0
+    definitions_by_type: dict[type[DatapackResource], int] = field(default_factory=dict)
+
+
+@dataclass
+class NodeGroupStats[T: DatapackNode]:
+    total: int = 0
+    counts: dict[type[T], int] = field(default_factory=dict)
+
+
+@dataclass
+class NewDensityFunctionComplexityInfo:
+    density_functions: DensityFunctionStats = field(default_factory=DensityFunctionStats)
+    datapack_resources: DatapackResourceStats = field(default_factory=DatapackResourceStats)
+    codec_structs: NodeGroupStats[CodecStruct] = field(default_factory=NodeGroupStats)
+    other: NodeGroupStats[DatapackNode] = field(default_factory=NodeGroupStats)
 
 
 def count_node_values(node: DatapackNode) -> dict[DatapackNode, int]:
@@ -31,61 +81,83 @@ def count_node_values(node: DatapackNode) -> dict[DatapackNode, int]:
     return counts
 
 
-def df_size_info(node: DensityFunction) -> DensityFunctionComplexityInfo:
+TRUE_CACHERS = [vt.cache]
+
+
+def _increment_type(target: dict[type[Any], int], obj: DatapackNode) -> None:
+    node_type = type(obj)
+    target[node_type] = target.get(node_type, 0) + 1
+
+
+def analyze_complexity(node: DensityFunction) -> NewDensityFunctionComplexityInfo:
     if not isinstance(node, DensityFunction):
         raise TypeError("Expected DensityFunction instance")
 
-    count_toplevel_nodes: int = 0
-    count_unique_cached_nodes: int = 0
-    count_total_unknown_references: int = 0
-    collect_unique_unknown_references: set[str] = set()
+    out = NewDensityFunctionComplexityInfo()
+    visited_df_references: set[str] = set()
+    visited_cached_dfs: set[DensityFunction] = set()
+    visited_resources: set[DatapackResource] = set()
+    visited_resource_refs: set[str] = set()
 
-    reference_definitions: dict[str, DensityFunction] = {
-        ref.identifier: ref.definition
-        for ref in node.inscribed_toplevel_nodes
-        if isinstance(ref, Reference) and ref.definition is not None
-    }
-    visited_references: set[str] = set()
-
-    def visit(value: Any, we_are_in_cached: bool = False) -> None:
-        nonlocal \
-            count_toplevel_nodes, \
-            count_unique_cached_nodes, \
-            collect_unique_unknown_references, \
-            count_total_unknown_references
-
+    def visit(value: DatapackNode | Any, we_are_in_cached: bool = False) -> None:
+        
         if isinstance(value, DensityFunction):
-            if not isinstance(value, Reference):
-                if not we_are_in_cached:
-                    count_toplevel_nodes += 1
-                else:
-                    count_unique_cached_nodes += 1
-
             if isinstance(value, Reference):
+                
                 if value.definition is not None:
-                    if value.identifier not in visited_references:
-                        visited_references.add(value.identifier)
+                    out.density_functions.defined_reference_uses += 1
+                    if value.identifier not in visited_df_references:
+                        visited_df_references.add(value.identifier)
+                        out.density_functions.defined_references += 1
                         visit(value.definition, we_are_in_cached=we_are_in_cached)
                     return
 
-                if value.identifier in reference_definitions:
-                    if value.identifier not in visited_references:
-                        visited_references.add(value.identifier)
-                        visit(
-                            reference_definitions[value.identifier],
-                            we_are_in_cached=we_are_in_cached,
-                        )
-                    return
-
-                if value.identifier in visited_references:
-                    return
-
-                collect_unique_unknown_references.add(value.identifier)
-                count_total_unknown_references += 1
+                out.density_functions.unknown_reference_uses += 1
+                if value.identifier not in visited_df_references:
+                    visited_df_references.add(value.identifier)
+                    out.density_functions.unknown_references += 1
                 return
 
-            if isinstance(value, vt.cache):
+            out.density_functions.total += 1
+            _increment_type(out.density_functions.total_counts, value)
+
+            if not we_are_in_cached or value not in visited_cached_dfs:
+                if we_are_in_cached:
+                    visited_cached_dfs.add(value)
+                out.density_functions.effective += 1
+                _increment_type(out.density_functions.effective_counts, value)
+
+            if isinstance(value, tuple(TRUE_CACHERS)):
                 we_are_in_cached = True
+
+            for child_node in value.fields.values():
+                visit(child_node, we_are_in_cached=we_are_in_cached)
+
+        elif isinstance(value, DatapackResource):
+            if value.is_reference:
+                out.datapack_resources.unknown_reference_uses += 1
+                if value.identifier not in visited_resource_refs:
+                    visited_resource_refs.add(value.identifier)
+                    out.datapack_resources.unique_unknown_references += 1
+                return
+
+            out.datapack_resources.definition_uses += 1
+            if value not in visited_resources:
+                visited_resources.add(value)
+                out.datapack_resources.unique_definitions += 1
+                _increment_type(out.datapack_resources.definitions_by_type, value)
+                for child_node in value.fields.values():
+                    visit(child_node, we_are_in_cached=we_are_in_cached)
+
+        elif isinstance(value, CodecStruct):
+            out.codec_structs.total += 1
+            _increment_type(out.codec_structs.counts, value)
+            for child_node in value.fields.values():
+                visit(child_node, we_are_in_cached=we_are_in_cached)
+
+        elif isinstance(value, DatapackNode):
+            out.other.total += 1
+            _increment_type(out.other.counts, value)
             for child_node in value.fields.values():
                 visit(child_node, we_are_in_cached=we_are_in_cached)
 
@@ -102,11 +174,7 @@ def df_size_info(node: DensityFunction) -> DensityFunctionComplexityInfo:
     root = node
     while isinstance(root, Reference) and root.identifier.startswith("rhombus:generated/") and root.definition is not None:
         root = root.definition
+
     visit(root, we_are_in_cached=False)
 
-    return DensityFunctionComplexityInfo(
-        toplevel_nodes=count_toplevel_nodes,
-        unique_cached_nodes=count_unique_cached_nodes,
-        unique_unknown_references=len(collect_unique_unknown_references),
-        total_unknown_references=count_total_unknown_references,
-    )
+    return out
