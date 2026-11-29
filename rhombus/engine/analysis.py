@@ -2,15 +2,11 @@ __all__ = [
     "count_node_values",
     "analyze_complexity",
     "DensityFunctionComplexityInfo",
-    "NewDensityFunctionComplexityInfo",
-    "DensityFunctionStats",
-    "DatapackResourceStats",
-    "NodeGroupStats",
 ]
 
 
 from dataclasses import dataclass, field
-from typing import NamedTuple, Any
+from typing import Any
 
 from rhombus.core import (
     DatapackNode,
@@ -21,13 +17,6 @@ from rhombus.core import (
     walk,
 )
 import rhombus.library.vanilla.types as vt
-
-
-class DensityFunctionComplexityInfo(NamedTuple):
-    toplevel_nodes: int
-    unique_cached_nodes: int
-    unique_unknown_references: int
-    total_unknown_references: int
 
 
 @dataclass
@@ -58,7 +47,7 @@ class NodeGroupStats[T: DatapackNode]:
 
 
 @dataclass
-class NewDensityFunctionComplexityInfo:
+class DensityFunctionComplexityInfo:
     density_functions: DensityFunctionStats = field(default_factory=DensityFunctionStats)
     datapack_resources: DatapackResourceStats = field(default_factory=DatapackResourceStats)
     codec_structs: NodeGroupStats[CodecStruct] = field(default_factory=NodeGroupStats)
@@ -89,11 +78,11 @@ def _increment_type(target: dict[type[Any], int], obj: DatapackNode) -> None:
     target[node_type] = target.get(node_type, 0) + 1
 
 
-def analyze_complexity(node: DensityFunction) -> NewDensityFunctionComplexityInfo:
+def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
     if not isinstance(node, DensityFunction):
         raise TypeError("Expected DensityFunction instance")
 
-    out = NewDensityFunctionComplexityInfo()
+    out = DensityFunctionComplexityInfo()
     visited_df_references: set[str] = set()
     visited_cached_dfs: set[DensityFunction] = set()
     visited_resources: set[DatapackResource] = set()

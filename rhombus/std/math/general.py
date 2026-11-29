@@ -159,6 +159,12 @@ def div(dividend: AnyDensity, divisor: AnyDensity) -> Density:
 
 
 @macro
+def reciprocal(df: AnyDensity) -> Density:
+    """Returns the reciprocal value of the input."""
+    return Density(vt.reciprocal(df.build()))
+
+
+@macro
 def lerp(first: AnyDensity, second: AnyDensity, alpha: AnyDensity) -> Density:
     """Performs linear interpolation between two values.
     Returns the value that is to `first` and `second` as `alpha` is to `0` and `1`.
