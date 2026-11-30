@@ -7,10 +7,11 @@ import beet.contrib.worldgen as worldgen
 
 
 def test_partitioning():
+    from rhombus import engine
 
     assert Density.partitioned(1.0).build() == (
         types.Reference(
-            "rhombus:generated/d0ff5974b6aa52cf562bea5921840c03",
+            engine.IDENTIFIER_PREAMBLE + "d0ff5974b6aa52cf562bea5921840c03",
             definition=types.constant(value=1.0),
         )
     )

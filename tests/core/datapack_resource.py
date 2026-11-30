@@ -24,10 +24,3 @@ def test_serialization():
     res = DummyResource(val=42)
     assert not res.is_reference
     assert res.serialize_toplevel() == {"val": 42}
-
-
-def test_deserialization():
-    res = DummyResource.from_dict({"val": 42})
-    assert isinstance(res, DummyResource)
-    assert res.val == 42
-    assert not res.is_reference

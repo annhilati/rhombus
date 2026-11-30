@@ -366,7 +366,8 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
         """The namespaced resource identifier of this node. This can be a fixed
         string or one generated from the nodes data.
         """
-        return f"rhombus:generated/{JSON_hash(self.serialize_toplevel())}"
+        from rhombus import engine
+        return engine.generate_identifier(self.serialize_toplevel())
 
     def serialize_toplevel(self) -> JSONValue:
         """Serializes the nodes data into the target format (usually a JSON

@@ -18,5 +18,3 @@ from . import (
 # Convenience
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro
-
-from .builtin import density, macros

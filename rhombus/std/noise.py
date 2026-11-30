@@ -15,20 +15,20 @@ __all__ = [
     "cellular_noise"
 ]
 
-from typing import Literal
+from typing import Literal, ClassVar
 import uuid
 import math as py_math
 
-from rhombus.core import fields
 from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
-from rhombus.std.builtin.dsl_config import DSLConfig, field
+from rhombus.std.builtin.dsl_config import DatapackResourceConfig
 from rhombus.std import caching, math, conditional
+from rhombus import engine
 from rhombus.runtime import rho
 
 
-class Noise(DSLConfig):
+class Noise(DatapackResourceConfig):
     """Defines a normal noise.
 
     **NOTE:** The id of a noise affects the seed for calculation. To ensure that
@@ -64,36 +64,15 @@ class Noise(DSLConfig):
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Noise) • [Wikipedia](https://en.wikipedia.org/wiki/Perlin_noise)
     """
+    _resource_type: ClassVar = vt.NoiseDefinition
 
     base_octave: int
     amplitudes: list[float]
     base_amplitude: float = 1.0
-    normalize: bool | Literal["legacy"] = True
-    identifier: str | None = field(default=None, init=False)
-    
-    
-    @classmethod
-    def refer(cls, identifier: str) -> Noise:
-        # TODO: Standardize refering and naming for DSLConfig 
-        identifier = "minecraft:" + identifier if not ":" in identifier else identifier
-        instance = Noise(base_octave=None, amplitudes=None, base_amplitude=None, normalize=None)
-        instance.identifier = identifier
-        return instance
-    
-    def named(self, identifier: str) -> Noise:
-        identifier = "minecraft:" + identifier if not ":" in identifier else identifier
-        self.identifier = identifier
-        return self
+    normalize: bool | Literal["legacy"] = True 
 
 
     def build(self) -> vt.NoiseDefinition:
-        
-        if self.identifier is not None:
-            if all(v is None for k, v in fields(self).items() if k != "identifier"):
-                return vt.NoiseDefinition.refer(self.identifier)
-            identifier, self.identifier = self.identifier, None
-            return self.build().named(identifier)
-        
         if rho.datapack_version is not None and rho.datapack_version < 113:
             return vt.NoiseDefinition(base_octave=self.base_octave, amplitude_modifiers=self.amplitudes) 
 
@@ -102,7 +81,7 @@ class Noise(DSLConfig):
             base_amplitude=self.base_amplitude,
             normalize=self.normalize,
             octave_count=len(self.amplitudes),
-            amplitude_modifiers=self.amplitudes if any(a != 1.0 for a in self.amplitudes) else []
+            amplitude_modifiers=self.amplitudes if any(a != 1.0 for a in self.amplitudes) else None
         )
 
 
@@ -291,7 +270,7 @@ def random(a: AnyDensity = 0, b: AnyDensity = 1, *, uniform: bool = True, key: s
     # NOTE: The order of a and b is irrelevant
     key = key if key is not ... else str(uuid.uuid4()).replace("-", "")
     if not ":" in key:
-        key = "rhombus:generated/" + key
+        key = engine.IDENTIFIER_PREAMBLE + key
         
     # We sample a noise whose values differ significantly for each block without following a pattern
     n = noise(Noise(0, [1], base_amplitude=1, normalize=True).named(key), xz_scale=1, y_scale=1)
@@ -318,7 +297,7 @@ def random_seeded(a: AnyDensity = 0, b: AnyDensity = 1, *, key: str = ...) -> De
     # NOTE: The order of a and b is irrelevant
     key = key if key is not ... else str(uuid.uuid4()).replace("-", "")
     if not ":" in key:
-        key = "rhombus:generated/" + key
+        key = engine.IDENTIFIER_PREAMBLE + key
     return a + (b - a) * noise(Noise(1, [1], base_amplitude=1, normalize=True).named(key), xz_scale=0, y_scale=0)#
 
 

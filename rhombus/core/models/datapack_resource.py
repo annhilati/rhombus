@@ -5,8 +5,6 @@ from typing import ClassVar, Self, Any
 from dataclasses import field
 import copy
 
-import beet
-
 from rhombus.core.node import (
     DatapackNode,
     deserialize_any_inline,
@@ -15,10 +13,9 @@ from rhombus.core.node import (
 from rhombus.core.utils import (
     JSONDict,
     BeetFile,
-    JSON_hash,
     annotated_fields,
 )
-from rhombus.runtime import datapack_handler, rho
+from rhombus.runtime import rho
 
 
 class DatapackResource(DatapackNode):
@@ -96,7 +93,8 @@ class DatapackResource(DatapackNode):
                 if ":" in self._reference
                 else "minecraft:" + self._reference
             )
-        return "rhombus:generated/" + JSON_hash(self.serialize_toplevel())
+        from rhombus import engine
+        return engine.generate_identifier(self.serialize_toplevel())
 
 
     def serialize_toplevel(self) -> JSONDict:
@@ -138,29 +136,8 @@ class DatapackResource(DatapackNode):
 
 
     @classmethod
-    def from_dict(cls, data: JSONDict) -> Self:
-        """Creates an instance of this datapack resource node class from a dictionary."""
-        return cls.deserialize_toplevel(data)
-
-
-    @classmethod
-    @datapack_handler
-    def from_datapack(cls, dp: beet.DataPack, identifier: str, *, keep_identifier: bool = True) -> Self | None:
-        """Extracts an instance of this datapack resource node class from a Beet datapack."""
-
-        identifier = "minecraft:" + identifier if ":" not in identifier else identifier
-
-        file = dp[cls.fileclass][identifier]
-        if file is None:
-            return None
-
-        instance = cls.from_dict(file.data)
-        return instance.named(identifier) if keep_identifier else instance
-
-
-    @classmethod
     def refer(cls, identifier: str, /) -> Self:
-        "Creates an instance of this datapack resource node class that references an externally provided resource."
+        "Creates an instance of this datapack resource class that references an externally provided resource."
         identifier = "minecraft:" + identifier if ":" not in identifier else identifier
         instance = cls(**{param: None for param in annotated_fields(cls)})
         object.__setattr__(instance, "_reference", identifier)
@@ -175,8 +152,3 @@ class DatapackResource(DatapackNode):
         instance = copy.deepcopy(self)
         object.__setattr__(instance, "_reference", identifier)
         return instance
-
-
-    def as_dict(self) -> JSONDict:
-        "Returns the resource as a serialized dictionary, like it would be found in a resource definition file."
-        return self.serialize_toplevel()

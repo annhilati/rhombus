@@ -16,7 +16,8 @@ from rhombus.core import (
     Reference,
     walk,
 )
-import rhombus.library.vanilla.types as vt
+from rhombus.library.vanilla import types as vt, legacy_types as lt 
+from rhombus import engine
 
 
 @dataclass
@@ -34,10 +35,10 @@ class DensityFunctionStats:
 @dataclass
 class DatapackResourceStats:
     unique_definitions: int = 0
+    definitions_by_type: dict[type[DatapackResource], int] = field(default_factory=dict)
     definition_uses: int = 0
     unique_unknown_references: int = 0
     unknown_reference_uses: int = 0
-    definitions_by_type: dict[type[DatapackResource], int] = field(default_factory=dict)
 
 
 @dataclass
@@ -70,7 +71,7 @@ def count_node_values(node: DatapackNode) -> dict[DatapackNode, int]:
     return counts
 
 
-TRUE_CACHERS = [vt.cache]
+TRUE_CACHERS = [vt.cache, lt.cache_2d, lt.cache_all_in_cell, lt.flat_cache] # TODO
 
 
 def _increment_type(target: dict[type[Any], int], obj: DatapackNode) -> None:
@@ -88,7 +89,11 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
     visited_resources: set[DatapackResource] = set()
     visited_resource_refs: set[str] = set()
 
-    def visit(value: DatapackNode | Any, we_are_in_cached: bool = False) -> None:
+    def visit(
+        value: DatapackNode | Any,
+        we_are_in_cached: bool = False,
+        active_refs: frozenset[str] = frozenset(),
+    ) -> None:
         
         if isinstance(value, DensityFunction):
             if isinstance(value, Reference):
@@ -98,7 +103,12 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
                     if value.identifier not in visited_df_references:
                         visited_df_references.add(value.identifier)
                         out.density_functions.defined_references += 1
-                        visit(value.definition, we_are_in_cached=we_are_in_cached)
+                    if value.identifier not in active_refs:
+                        visit(
+                            value.definition,
+                            we_are_in_cached=we_are_in_cached,
+                            active_refs=active_refs | {value.identifier},
+                        )
                     return
 
                 out.density_functions.unknown_reference_uses += 1
@@ -120,7 +130,7 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
                 we_are_in_cached = True
 
             for child_node in value.fields.values():
-                visit(child_node, we_are_in_cached=we_are_in_cached)
+                visit(child_node, we_are_in_cached=we_are_in_cached, active_refs=active_refs)
 
         elif isinstance(value, DatapackResource):
             if value.is_reference:
@@ -136,32 +146,32 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
                 out.datapack_resources.unique_definitions += 1
                 _increment_type(out.datapack_resources.definitions_by_type, value)
                 for child_node in value.fields.values():
-                    visit(child_node, we_are_in_cached=we_are_in_cached)
+                    visit(child_node, we_are_in_cached=we_are_in_cached, active_refs=active_refs)
 
         elif isinstance(value, CodecStruct):
             out.codec_structs.total += 1
             _increment_type(out.codec_structs.counts, value)
             for child_node in value.fields.values():
-                visit(child_node, we_are_in_cached=we_are_in_cached)
+                visit(child_node, we_are_in_cached=we_are_in_cached, active_refs=active_refs)
 
         elif isinstance(value, DatapackNode):
             out.other.total += 1
             _increment_type(out.other.counts, value)
             for child_node in value.fields.values():
-                visit(child_node, we_are_in_cached=we_are_in_cached)
+                visit(child_node, we_are_in_cached=we_are_in_cached, active_refs=active_refs)
 
         elif isinstance(value, dict):
             for item in value.keys():
-                visit(item, we_are_in_cached)
+                visit(item, we_are_in_cached, active_refs)
             for item in value.values():
-                visit(item, we_are_in_cached)
+                visit(item, we_are_in_cached, active_refs)
 
         elif isinstance(value, (list, tuple, set, frozenset)):
             for item in value:
-                visit(item, we_are_in_cached)
+                visit(item, we_are_in_cached, active_refs)
 
     root = node
-    while isinstance(root, Reference) and root.identifier.startswith("rhombus:generated/") and root.definition is not None:
+    while isinstance(root, Reference) and root.identifier.startswith(engine.IDENTIFIER_PREAMBLE) and root.definition is not None:
         root = root.definition
 
     visit(root, we_are_in_cached=False)

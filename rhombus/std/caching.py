@@ -221,7 +221,7 @@ def optimize(
         conditions.append(engine.Conditions.is_of_type(target_types_list))
         
     transformer: Callable[[DensityFunction], DensityFunction] = lambda node: Reference(
-        "rhombus:generated/" + JSON_hash(node.serialize_toplevel()),
+        engine.generate_identifier(node.serialize_toplevel()),
         definition=Density(caching_function(node)).build()
     )
         

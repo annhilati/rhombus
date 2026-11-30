@@ -140,14 +140,15 @@ class Density:
         This is mainly used to enable caching in older versions.
         """
         def build_partitioned() -> Reference:
+            from rhombus import engine
             df_build = Density(value).build()
             df_build = cls._unwrap_nested_partitions(df_build)
-            h = JSON_hash(df_build.serialize_toplevel())
-            return Reference(f"rhombus:generated/{h}", definition=df_build)
+            return Reference(engine.generate_identifier(df_build.serialize_toplevel()), definition=df_build)
 
         return Density(RhombusASTNode.defer(build_partitioned, repr=lambda n: value.__repr__()))
 
 
+    # TODO: Move to engine
     @staticmethod
     def _unwrap_nested_partitions(df: DensityFunction) -> DensityFunction:
         """Inlines intermediate auto-generated references (such as nested caching functions)
@@ -155,6 +156,7 @@ class Density:
         """
         import rhombus.library.vanilla.types as vt
         import rhombus.library.vanilla.legacy_types as lt
+        from rhombus import engine
 
         caching_types = (
             vt.cache,
@@ -166,7 +168,7 @@ class Density:
 
         while (
             isinstance(df, Reference)
-            and df.target.startswith("rhombus:generated/")
+            and df.target.startswith(engine.IDENTIFIER_PREAMBLE)
             and df.definition is not None
         ):
             df = df.definition
@@ -174,7 +176,7 @@ class Density:
         def _unwrap_caching_references(n: DatapackNode) -> DatapackNode:
             if (
                 isinstance(n, Reference)
-                and n.target.startswith("rhombus:generated/")
+                and n.target.startswith(engine.IDENTIFIER_PREAMBLE)
                 and isinstance(n.definition, caching_types)
             ):
                 return n.definition
@@ -290,13 +292,14 @@ class Density:
         df_build = self.build()
 
         for node in df_build.inscribed_toplevel_nodes:
+            from rhombus import engine
             id = node.identifier
             if id != identifier:
                 if node.fileclass is None:
                     raise TypeError(
                         f"Cannot compile Density. Node class '{node.__class__}' is missing class variable 'fileclass'"
                     )
-                if id != df_build.identifier or not id.startswith("rhombus:generated/"):
+                if id != df_build.identifier or not id.startswith(engine.IDENTIFIER_PREAMBLE):
                     files.add((id, node.fileclass(node.serialize_toplevel())))
 
         files.add(
