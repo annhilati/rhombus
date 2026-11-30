@@ -9,6 +9,8 @@ __all__ = [
     "sub",
     "mul",
     "div",
+    "squeeze",
+    "lerp",
     "neg",
     "abs",
     "sqrt",
@@ -175,6 +177,11 @@ def lerp(first: AnyDensity, second: AnyDensity, alpha: AnyDensity) -> Density:
     @implementation
     def lerp():
         return Density(vt.lerp(alpha=alpha.build(), first=first.build(), second=second.build()))
+
+
+@macro
+def squeeze(df: AnyDensity) -> Density:
+    return Density(vt.squeeze(df.build()))
 
 
 @macro

@@ -12,6 +12,7 @@ from rhombus.core.environment import (
     parse_version_specifier,
 )
 from rhombus.core.models import DatapackNode
+from rhombus.core.utils import make_hashable
 from rhombus.runtime import rho
 
 __all__ = [
@@ -120,11 +121,11 @@ class RhombusASTNode[T]:
 
     def __hash__(self) -> int:
         if self._value is not ...:
-            return hash(self._value)
+            return hash(make_hashable(self._value))
         return hash((
             self.dispatcher,
-            self.args,
-            frozenset(self.kwargs.items())
+            make_hashable(self.args),
+            make_hashable(self.kwargs),
         ))
 
     def __repr__(self) -> str:

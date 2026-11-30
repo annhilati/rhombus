@@ -1,13 +1,13 @@
 __all__ = ["DSLConfig", "DatapackResourceConfig", "field"]
 
 
-from dataclasses import Field, dataclass, field
-from typing import Any, Self, ClassVar, Callable, dataclass_transform
+from dataclasses import Field, dataclass, field, fields as dataclass_fields
+from typing import Any, Self, ClassVar, Optional, Callable, dataclass_transform
 import functools
 
 import beet
 
-from rhombus.core import DatapackResource, JSONDict, annotated_fields, fields
+from rhombus.core import DatapackResource, JSONDict, BeetFile, annotated_fields, fields, make_hashable
 from rhombus.runtime import datapack_handler
 
 _ = field()
@@ -16,10 +16,12 @@ _ = field()
 class _DSLConfigMeta(type):
     def __new__(mcls, name: str, bases: tuple[type, ...], ns: dict[str, Any]) -> type:
         cls = super().__new__(mcls, name, bases, ns)
-        return dataclass(cls, eq=True)
+        cls = dataclass(cls, eq=True)
+        if "__hash__" not in ns and "DSLConfig" in globals():
+            cls.__hash__ = DSLConfig.__hash__
+        return cls
 
 
-# TODO: hashable
 class DSLConfig(metaclass=_DSLConfigMeta):
     """The **`DSLConfig`** base class is a helper class for data models.
     
@@ -27,10 +29,20 @@ class DSLConfig(metaclass=_DSLConfigMeta):
     # This class was introduced to allow datapack resources to have density function fields,
     # while users can use the Density type instead of DensityFunction.
     
+    def __hash__(self) -> int:
+        return hash((
+            type(self),
+            tuple(
+                (f.name, make_hashable(getattr(self, f.name)))
+                for f in dataclass_fields(self)
+            ),
+        ))
+
     def build(self) -> Any:
         raise NotImplementedError
     
-    
+
+# TODO: Make this more central. We saw in Aetherial Islands that this is good.
 class DatapackResourceConfig[T: DatapackResource](DSLConfig):
     _resource_type: ClassVar[type[T]]
     _reference: str | None = field(default=None, init=False)
@@ -50,7 +62,7 @@ class DatapackResourceConfig[T: DatapackResource](DSLConfig):
 
             cls.build = wrapped_build
         
-    def build(self) -> T:
+    def build(self) -> DatapackResource: # -> T is useless here
         "**DEVELOPER'S NOTE:** `build` is to be assumed, that the resource is neither a reference nor a named definition."
         raise NotImplementedError
     
@@ -107,3 +119,41 @@ class DatapackResourceConfig[T: DatapackResource](DSLConfig):
         "Returns the resource as a serialized dictionary, like it would be found in a resource definition file."
         return self._resource_type.serialize_toplevel()
     
+    
+    def compile(self, identifier: Optional[str] = None) -> set[tuple[str, BeetFile]]:
+        files: set[tuple[str, BeetFile]] = set()
+
+        if identifier is not None:
+            identifier = "minecraft:" + identifier if not ":" in identifier else identifier
+            self._reference = identifier
+        build = self.build()
+        
+        identifier = build.identifier
+
+        for node in build.inscribed_toplevel_nodes:
+            from rhombus import engine
+            id = node.identifier
+            if id != identifier:
+                if node.fileclass is None:
+                    raise TypeError(
+                        f"Cannot compile Density. Node class '{node.__class__}' is missing class variable 'fileclass'"
+                    )
+                if id != build.identifier or not id.startswith(engine.IDENTIFIER_PREAMBLE):
+                    files.add((id, node.fileclass(node.serialize_toplevel())))
+
+        files.add(
+            (
+                identifier,
+                self._resource_type.fileclass(build.serialize_toplevel()),
+            )
+        )
+        
+        return files
+    
+        
+    def implement(self, dp: beet.DataPack, identifier: str) -> None:
+        """Implements the Density and all additional required files in a datapack."""
+
+        files = self.compile(identifier)
+        for id, file in files:
+            dp[id] = file

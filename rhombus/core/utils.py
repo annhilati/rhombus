@@ -7,6 +7,7 @@ __all__ = [
     "Dataclass",
     "DataclassInstance",
     "JSON_hash",
+    "make_hashable",
     "fields",
     "annotated_fields",
     "GlobalBinding",
@@ -172,6 +173,17 @@ def annotated_fields(o: Dataclass) -> dict[str, Annotation]:
 
 
 # ======// Global Bindings //=====================================================================//
+
+
+def make_hashable(value: Any) -> Any:
+    """Recursively converts unhashable built-in containers (list, dict, set) into hashable equivalents."""
+    if isinstance(value, (list, tuple)):
+        return tuple(make_hashable(v) for v in value)
+    if isinstance(value, set):
+        return frozenset(make_hashable(v) for v in value)
+    if isinstance(value, dict):
+        return frozenset((make_hashable(k), make_hashable(v)) for k, v in value.items())
+    return value
 
 
 class GlobalBinding[T]:
