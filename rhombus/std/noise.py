@@ -257,7 +257,7 @@ def weird_scaled_sampler(
         ))
         
         
-# ======// Random Samplers //================================================================//
+# ======// Random Number Samplers //=============================================================//
 
 
 @macro
@@ -307,10 +307,10 @@ def random_seeded(a: AnyDensity = 0, b: AnyDensity = 1, *, key: str = ...) -> De
 # Original implementation by Annhilati
 @macro
 def cellular_noise(
-    scale: int = 32,
+    scale: int,
     *,
     dim: Literal["xz", "xyz"] = "xz",
-    return_type: Literal["distance", "value"] = "value",
+    mode: Literal["distance", "value"] = "value",
     jitter: float = 0.9,
     upscale_cell_size: int = 1,
 ) -> Density:
@@ -321,7 +321,7 @@ def cellular_noise(
         dim ("xz" | "xyz"): Whether to sample the noise only in the horizontal plane or in all three dimensions.
         return_type ("distance" | "value"): Whether the sampled value is the relative distance to the cell center or the cell's value.
         jitter (float between 0 and 1): What portion of the scale cell centers can deviate.
-        upscale_cell_size (int): Reduces the number of samples to increase performance, but in trade for precision.
+        upscale_cell_size (int): Reduces the number of samples to increase performance, but in trade for a loss of precision.
     """
     from rhombus.std import coords # avoid circular import
 
@@ -367,6 +367,7 @@ def cellular_noise(
         # its input at a warped context; wrapping the inner `noise(n)` in `cache()` is  
         # counterproductive and can cause stale cache hits. Partitioning/caching belongs
         # on the outer shared nodes (`base_*`, `dist_sq`, `min_dist_sq`, `val`).
+        # TODO: Add this node to domain_pin and ~_shift
         raw = coords.domain_pin(n, x=cx, y=cy, z=cz)
         return nn_upscale(math.clamp(raw * 2.5, -1.0, 1.0) * max_jitter, cell_xz, cell_y, cell_xz)
 
@@ -396,7 +397,7 @@ def cellular_noise(
                 dist_sq = Density.partitioned(caching.cache(delta.u ** 2 + delta.v ** 2))
                 distances_sq.append(dist_sq)
 
-                if return_type == "value":
+                if mode == "value":
                     val = nn_upscale(coords.domain_pin(val_random, x=center.u, y=0, z=center.v), cell_xz, cell_y, cell_xz)
                     cell_values.append(Density.partitioned(val))
                     
@@ -423,13 +424,13 @@ def cellular_noise(
                     dist_sq = Density.partitioned(caching.cache(delta.x ** 2 + delta.y ** 2 + delta.z ** 2))
                     distances_sq.append(dist_sq)
 
-                    if return_type == "value":
+                    if mode == "value":
                         val = nn_upscale(coords.domain_pin(val_random, x=center.x, y=center.y, z=center.z), cell_xz, cell_y, cell_xz)
                         cell_values.append(Density.partitioned(val))
 
     min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
 
-    if return_type == "distance":
+    if mode == "distance":
         # Normalized Worley distance (0 at center, ~1 at borders)
         res = math.sqrt(min_dist_sq) / (scale / 2)
     else:

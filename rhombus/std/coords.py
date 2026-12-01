@@ -3,17 +3,18 @@ __all__ = [
     "VerticalAnchor",
     "distance_to_point",
     "find_top_surface",
-    "slice",
-    "domain_shift",
     "x",
-    "z",
     "y",
+    "z",
     "chunk_x",
-    "chunk_z",
     "chunk_y",
+    "chunk_z",
     "chunk_relative_x",
     "chunk_relative_y",
     "chunk_relative_z",
+    "slice",
+    "domain_shift",
+    "domain_pin",
 ]
 
 from typing import Literal, Optional
@@ -325,19 +326,19 @@ def slice(df: AnyDensity, *, x: Optional[int] = None, y: Optional[int] = None, z
     """
     @implementation(since=113)
     def slice():
-        out = df.AST
+        tree = df.AST.build()
         if x:
-            out = vt.slice(input=out, axis="x", coordinate=x)
+            tree = vt.slice(input=tree, axis="x", coordinate=x)
         if y:
-            out = vt.slice(input=out, axis="y", coordinate=y)
+            tree = vt.slice(input=tree, axis="y", coordinate=y)
         if z:
-            out = vt.slice(input=out, axis="z", coordinate=z)
-        return Density(out)
+            tree = vt.slice(input=tree, axis="z", coordinate=z)
+        return Density(tree)
 
 
 @macro
 def domain_shift(df: AnyDensity, *, dx: AnyDensity = 0, dy: AnyDensity = 0, dz: AnyDensity = 0) -> Density:
-    """Calculates the value for the input, but with shifted input coordinates for its evaluation.
+    """Calculates the value of the input, but with shifted input coordinates for its evaluation.
     
     **NOTE:** The fractional parts of the shifts are truncated,
     such that computation context does not leave discrete block coordinates.
@@ -359,21 +360,24 @@ def domain_shift(df: AnyDensity, *, dx: AnyDensity = 0, dy: AnyDensity = 0, dz: 
 _x, _y, _z = x, y, z
 
 @macro
-def domain_pin(df: AnyDensity, *, x: Optional[AnyDensity] = None, y: Optional[AnyDensity] = None, z: Optional[AnyDensity] = None) -> Density:
+def domain_pin(df: AnyDensity, *, x: AnyDensity = ..., y: AnyDensity = ..., z: AnyDensity = ...) -> Density:
     """
-    Calculates the value for the input, but for the specified input coordinates.
+    Calculates the value of the input, but for specific input coordinates.
     Omitted axes will use the coordinate values from the current block.
+
+    **NOTE:** The fractional parts of the coordinates are truncated,
+    such that computation context does not leave discrete block coordinates.
     """
     if all(a is None or isinstance(a.build(), vt.constant) for a in (x, y, z)):
         return slice(
             df,
-            x=x.build().value if x is not None else None,
-            y=y.build().value if y is not None else None,
-            z=z.build().value if z is not None else None
+            x=x.build().value if x is not ... else None,
+            y=y.build().value if y is not ... else None,
+            z=z.build().value if z is not ... else None
         )
     return domain_shift(
         df,
-        dx=x-_x() if x is not None else 0,
-        dy=y-_y() if y is not None else 0,
-        dz=z-_z() if z is not None else 0
+        dx=x-_x() if x is not ... else 0,
+        dy=y-_y() if y is not ... else 0,
+        dz=z-_z() if z is not ... else 0
     )

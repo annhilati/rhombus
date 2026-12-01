@@ -2,7 +2,7 @@ __all__ = ["DSLConfig", "DatapackResourceConfig", "field"]
 
 
 from dataclasses import Field, dataclass, field, fields as dataclass_fields
-from typing import Any, Self, ClassVar, Optional, Callable, dataclass_transform
+from typing import Any, Self, ClassVar, Optional, Callable, Protocol, runtime_checkable, dataclass_transform
 import functools
 
 import beet
@@ -11,6 +11,16 @@ from rhombus.core import DatapackResource, JSONDict, BeetFile, annotated_fields,
 from rhombus.runtime import datapack_handler
 
 _ = field()
+
+
+# TODO: Should RhombusObject and DSLConfig (not DPRC) be the same? Can Density inherit from it?
+@runtime_checkable
+class RhombusObject(Protocol):
+
+    def compile(self, identifier: str) -> set[tuple[str, BeetFile]]: ...
+
+    def implement(self, dp: beet.DataPack, identifier: str = ...): ... # TODO: apply ... to relevant classes
+
 
 @dataclass_transform(field_specifiers=(Field, field))
 class _DSLConfigMeta(type):
@@ -49,8 +59,10 @@ class DatapackResourceConfig[T: DatapackResource](DSLConfig):
     
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
+
         raw_build: Callable[[Self], T] = cls.__dict__.get("build")
         if raw_build is not None:
+            
             @functools.wraps(raw_build)
             def wrapped_build(self: DatapackResourceConfig[T]) -> T:
                 if self.is_reference:

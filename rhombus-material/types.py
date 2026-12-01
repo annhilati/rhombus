@@ -3,8 +3,12 @@ from typing import ClassVar, Literal
 from rhombus.core import DatapackNode, DensityFunction, CodecStruct, JSONDict, field
 from rhombus.library.vanilla.types import NoiseDefinition, VerticalAnchor
 
-  
+
 class BlockState(CodecStruct):
+
+    def __post_init__(self):
+        self.id = "minecraft:" + self.id if ":" not in self.id else self.id
+
     id: str
     properties: JSONDict
 
