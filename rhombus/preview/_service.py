@@ -27,7 +27,7 @@ import beet
 import beet.contrib.worldgen as beet_worldgen
 
 from rhombus.core import BeetFile, DatapackNode
-from rhombus.std.builtin.density import Density
+from rhombus.std.builtin import RhombusObject, Density
 
 from rhombus.runtime import rho
 
@@ -96,7 +96,7 @@ class RhombusPreviewService:
     def __init__(
         self,
         watch_path: Path | None,
-        items: list[tuple[str, Density | DatapackNode | BeetFile]],
+        items: list[tuple[str, RhombusObject | DatapackNode | BeetFile]],
     ):
         self.watch_path = watch_path
         self.items = items
@@ -338,7 +338,7 @@ class RhombusPreviewService:
 
 
 def serve(
-    *items: Density | tuple[str, Density | DatapackNode | BeetFile],
+    *items: RhombusObject | tuple[str, RhombusObject | DatapackNode | BeetFile],
     watch_path: str | Path | None = Path.cwd(),
     **uvicorn_args: Any,
 ) -> None:
@@ -372,7 +372,7 @@ def serve(
 
     preview_service = RhombusPreviewService(
         watch_path=Path(watch_path) if watch_path is not None else None,
-        items=[(item if not isinstance(item, Density) else (item.build().identifier, item)) for item in items],
+        items=[(item if not isinstance(item, RhombusObject) else (item.build().identifier, item)) for item in items],
     )
 
     default_args = dict(host="127.0.0.1", port=8000, access_log=False)

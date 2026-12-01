@@ -10,8 +10,9 @@ import beet
 import beet.contrib.worldgen as beet_worldgen
 
 from rhombus.core.abstract import RhombusASTNode
-from rhombus.core.models import DatapackNode, DensityFunction, constant, Reference, transform
-from rhombus.core.utils import JSONDict, BeetFile, JSON_hash
+from rhombus.core.models import DensityFunction, constant, Reference
+from rhombus.core.utils import JSONDict
+from rhombus.std.builtin.rhombus_object import RhombusObject
 from rhombus.runtime import datapack_handler, rho
 
 
@@ -20,7 +21,7 @@ type AnyDensity = Density | RhombusASTNode[DensityFunction] | DensityFunction | 
 
 
 @dataclass(frozen=False)
-class Density:
+class Density(RhombusObject):
     """The **`Density`** class is the central type that represents a density function.
 
     ## Creation
@@ -46,7 +47,7 @@ class Density:
     AST: RhombusASTNode[DensityFunction]
     "The abstract syntax tree of macros of the density."
 
-    # remove overloads to remove clutter?
+    # remove overloads to reduce clutter?
     @overload
     def __init__(self, reference: str): ...
     @overload
@@ -105,8 +106,9 @@ class Density:
         identifier = "minecraft:" + identifier if ":" not in identifier else identifier
 
         def build_reference() -> Reference:
+            from rhombus import engine
             df_build = self.build()
-            df_build = self._unwrap_nested_partitions(df_build)
+            df_build = engine.unwrap_nested_partitions(df_build)
             return Reference(identifier, definition=df_build)
 
         def repr(node: RhombusASTNode[Reference]) -> str:
@@ -142,47 +144,10 @@ class Density:
         def build_partitioned() -> Reference:
             from rhombus import engine
             df_build = Density(value).build()
-            df_build = cls._unwrap_nested_partitions(df_build)
+            df_build = engine.unwrap_nested_partitions(df_build)
             return Reference(engine.generate_identifier(df_build.serialize_toplevel()), definition=df_build)
 
         return Density(RhombusASTNode.defer(build_partitioned, repr=lambda n: value.__repr__()))
-
-
-    # TODO: Move to engine
-    @staticmethod
-    def _unwrap_nested_partitions(df: DensityFunction) -> DensityFunction:
-        """Inlines intermediate auto-generated references (such as nested caching functions)
-        into the current node so they do not produce redundant separate files.
-        """
-        import rhombus.library.vanilla.types as vt
-        import rhombus.library.vanilla.legacy_types as lt
-        from rhombus import engine
-
-        caching_types = (
-            vt.cache,
-            lt.cache_2d,
-            lt.flat_cache,
-            lt.cache_all_in_cell,
-            lt.interpolated,
-        )
-
-        while (
-            isinstance(df, Reference)
-            and df.target.startswith(engine.IDENTIFIER_PREAMBLE)
-            and df.definition is not None
-        ):
-            df = df.definition
-
-        def _unwrap_caching_references(n: DatapackNode) -> DatapackNode:
-            if (
-                isinstance(n, Reference)
-                and n.target.startswith(engine.IDENTIFIER_PREAMBLE)
-                and isinstance(n.definition, caching_types)
-            ):
-                return n.definition
-            return n
-
-        return transform(df, _unwrap_caching_references)
 
 
     @classmethod
@@ -269,7 +234,7 @@ class Density:
         return Density.from_dict(file.data["noise_router"][noise_router])
 
 
-# ======// Processing //=========================================================================//
+    # ======// Processing //=====================================================================//
 
     def build(self) -> DensityFunction:
         """Builds a `DensityFunction` data model from the `Density` object.
@@ -279,51 +244,8 @@ class Density:
         """
         return self.AST.build()
 
-    def compile(self, identifier: str = "main") -> set[tuple[str, BeetFile]]:
-        """Compiles the `Density` into Beet file instances.
-        
-        **TIP:** To process the file data without using Beet see the `BeetFile` protocol.
-        """
-        files: set[tuple[str, BeetFile]] = set()
-
-        if ":" not in identifier:
-            identifier = "minecraft:" + identifier
-
-        df_build = self.build()
-
-        for node in df_build.inscribed_toplevel_nodes:
-            from rhombus import engine
-            id = node.identifier
-            if id != identifier:
-                if node.fileclass is None:
-                    raise TypeError(
-                        f"Cannot compile Density. Node class '{node.__class__}' is missing class variable 'fileclass'"
-                    )
-                if id != df_build.identifier or not id.startswith(engine.IDENTIFIER_PREAMBLE):
-                    files.add((id, node.fileclass(node.serialize_toplevel())))
-
-        files.add(
-            (
-                identifier,
-                beet_worldgen.WorldgenDensityFunction(df_build.serialize_toplevel()),
-            )
-        )
-
-        return files
-
-    def implement(self, dp: beet.DataPack, identifier: str) -> None:
-        """Implements the Density and all additional required files in a datapack."""
-
-        files = self.compile(identifier)
-        for id, file in files:
-            dp[id] = file
-
 
     # ======// Indev //===========================================================================//
-
-    def as_dict(self) -> JSONDict:
-        """Builds the density function model and returns the top-level as a dictionary."""
-        return self.build().serialize_toplevel()
     
     def info(self):
         """Build the density function model and Provides information about the number of nodes it contains."""

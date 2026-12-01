@@ -22,7 +22,7 @@ import math as py_math
 from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
-from rhombus.std.builtin.dsl_config import DatapackResourceConfig
+from rhombus.std.builtin.rhombus_object import DatapackResourceConfig
 from rhombus.std import caching, math, conditional
 from rhombus import engine
 from rhombus.runtime import rho
@@ -83,9 +83,32 @@ class Noise(DatapackResourceConfig):
             octave_count=len(self.amplitudes),
             amplitude_modifiers=self.amplitudes if any(a != 1.0 for a in self.amplitudes) else None
         )
+        
+    def sample(
+        self,
+        xz_scale: float = 1,
+        y_scale: float = 1,
+        shift_x: AnyDensity = 0,
+        shift_y: AnyDensity = 0,
+        shift_z: AnyDensity = 0,
+    ) -> Density:
+        """Samples the noise.
+
+        Parameters:
+            noise (Noise): The noise to sample.
+            xz_scale (float): Scales the X and Z coordinates before sampling.
+            y_scale (float): Scales the Y coordinate before sampling.
+                A `y_scale` of `0` will result in the noise sampled at `Y=0` for all `Y` of the density function, meaning that it effectively is 2D.
+            shift_x (density function): Shifts the X coordinate before sampling.
+            shift_y (density function): Shifts the Y coordinate before sampling.
+            shift_z (density function): Shifts the Z coordinate before sampling.
+
+        ---
+        [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#noise)
+        """
+        return noise(self, xz_scale=xz_scale, y_scale=y_scale, shift_x=shift_x, shift_y=shift_y, shift_z=shift_z)
 
 
-# TODO: Rename to sample?
 @macro
 def noise(
     noise: Noise,

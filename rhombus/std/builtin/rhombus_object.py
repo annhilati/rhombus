@@ -1,26 +1,62 @@
-__all__ = ["DSLConfig", "DatapackResourceConfig", "field"]
+__all__ = ["RhombusObject", "DSLConfig", "DatapackResourceConfig", "field"]
 
 
 from dataclasses import Field, dataclass, field, fields as dataclass_fields
-from typing import Any, Self, ClassVar, Optional, Callable, Protocol, runtime_checkable, dataclass_transform
+from typing import Any, Self, ClassVar, Callable, dataclass_transform
 import functools
 
 import beet
 
-from rhombus.core import DatapackResource, JSONDict, BeetFile, annotated_fields, fields, make_hashable
+from rhombus.core import DatapackNode, DatapackResource, JSONDict, BeetFile, annotated_fields, fields, make_hashable
 from rhombus.runtime import datapack_handler
 
-_ = field()
+
+class RhombusObject:
+    
+    def build(self) -> DatapackNode:
+        raise NotImplementedError
+
+    def compile(self, identifier: str = ...) -> set[tuple[str, BeetFile]]: 
+        from rhombus import engine
+        
+        files: set[tuple[str, BeetFile]] = set()
+
+        if identifier is not None:
+            identifier = "minecraft:" + identifier if not ":" in identifier else identifier
+        build = self.build()
+        
+        if identifier is ...:
+            identifier = build.identifier
+
+        for node in build.inscribed_toplevel_nodes:
+            
+            id = node.identifier
+            if id != identifier:
+                if node.fileclass is None:
+                    raise TypeError(f"Cannot compile Density. Node class '{node.__class__}' is missing class variable 'fileclass'") # Do we really need to except this case?
+                if id != build.identifier or not id.startswith(engine.IDENTIFIER_PREAMBLE): # What does this check do?
+                    files.add((id, node.fileclass(node.serialize_toplevel())))
+
+        files.add(
+            (
+                identifier,
+                build.fileclass(build.serialize_toplevel()),
+            )
+        )
+        
+        return files
 
 
-# TODO: Should RhombusObject and DSLConfig (not DPRC) be the same? Can Density inherit from it?
-@runtime_checkable
-class RhombusObject(Protocol):
+    def implement(self, dp: beet.DataPack, identifier: str = ...) -> None:
 
-    def compile(self, identifier: str) -> set[tuple[str, BeetFile]]: ...
-
-    def implement(self, dp: beet.DataPack, identifier: str = ...): ... # TODO: apply ... to relevant classes
-
+        files = self.compile(identifier)
+        for id, file in files:
+            dp[id] = file
+            
+    
+    def as_dict(self) -> JSONDict:
+        return self.build().serialize_toplevel()
+  
 
 @dataclass_transform(field_specifiers=(Field, field))
 class _DSLConfigMeta(type):
@@ -32,7 +68,7 @@ class _DSLConfigMeta(type):
         return cls
 
 
-class DSLConfig(metaclass=_DSLConfigMeta):
+class DSLConfig(RhombusObject, metaclass=_DSLConfigMeta):
     """The **`DSLConfig`** base class is a helper class for data models.
     
     """
@@ -47,9 +83,6 @@ class DSLConfig(metaclass=_DSLConfigMeta):
                 for f in dataclass_fields(self)
             ),
         ))
-
-    def build(self) -> Any:
-        raise NotImplementedError
     
 
 # TODO: Make this more central. We saw in Aetherial Islands that this is good.
@@ -90,6 +123,7 @@ class DatapackResourceConfig[T: DatapackResource](DSLConfig):
         self._reference = identifier
         return self
     
+    
     @property
     def is_reference(self) -> bool:
         return all(v is None for f, v in fields(self).items()) and self._reference is not None
@@ -124,48 +158,4 @@ class DatapackResourceConfig[T: DatapackResource](DSLConfig):
             return None
 
         instance = cls.from_dict(file.data)
-        return instance.named(identifier) if keep_identifier else instance
-    
-    
-    def as_dict(self) -> JSONDict:
-        "Returns the resource as a serialized dictionary, like it would be found in a resource definition file."
-        return self._resource_type.serialize_toplevel()
-    
-    
-    def compile(self, identifier: Optional[str] = None) -> set[tuple[str, BeetFile]]:
-        files: set[tuple[str, BeetFile]] = set()
-
-        if identifier is not None:
-            identifier = "minecraft:" + identifier if not ":" in identifier else identifier
-            self._reference = identifier
-        build = self.build()
-        
-        identifier = build.identifier
-
-        for node in build.inscribed_toplevel_nodes:
-            from rhombus import engine
-            id = node.identifier
-            if id != identifier:
-                if node.fileclass is None:
-                    raise TypeError(
-                        f"Cannot compile Density. Node class '{node.__class__}' is missing class variable 'fileclass'"
-                    )
-                if id != build.identifier or not id.startswith(engine.IDENTIFIER_PREAMBLE):
-                    files.add((id, node.fileclass(node.serialize_toplevel())))
-
-        files.add(
-            (
-                identifier,
-                self._resource_type.fileclass(build.serialize_toplevel()),
-            )
-        )
-        
-        return files
-    
-        
-    def implement(self, dp: beet.DataPack, identifier: str) -> None:
-        """Implements the Density and all additional required files in a datapack."""
-
-        files = self.compile(identifier)
-        for id, file in files:
-            dp[id] = file
+        return instance.named(identifier) if keep_identifier else instance  
