@@ -405,7 +405,6 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
         return cls.deserialize_toplevel(data)
 
 
-# TODO: Get this clear
 def get_known_datapack_types() -> dict[str, Any]:
     """Dynamically returns a mapping of built-in types and all subclasses of DatapackNode.
 

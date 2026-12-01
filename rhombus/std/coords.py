@@ -19,11 +19,11 @@ __all__ = [
 
 from typing import Literal, Optional
 
+from rhombus.library.vanilla.types import VerticalAnchor
+from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus.std import math
-from rhombus.library.vanilla.types import VerticalAnchor
-from rhombus.library.vanilla import types as vt, legacy_types as lt
 
 from ._implementations import unicoords
 
@@ -342,6 +342,9 @@ def domain_shift(df: AnyDensity, *, dx: AnyDensity = 0, dy: AnyDensity = 0, dz: 
     
     **NOTE:** The fractional parts of the shifts are truncated,
     such that computation context does not leave discrete block coordinates.
+    
+    **NOTE:** Caching inside of `domain_shift` does not work, because it uses
+    a new isolated evaluation context that bypasses caches.
     """
     @implementation(since=125.1)
     def domain_warp():
@@ -367,6 +370,9 @@ def domain_pin(df: AnyDensity, *, x: AnyDensity = ..., y: AnyDensity = ..., z: A
 
     **NOTE:** The fractional parts of the coordinates are truncated,
     such that computation context does not leave discrete block coordinates.
+    
+    **NOTE:** Caching inside of `domain_shift` does not work, because it uses
+    a new isolated evaluation context that bypasses caches.
     """
     if all(a is None or isinstance(a.build(), vt.constant) for a in (x, y, z)):
         return slice(

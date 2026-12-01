@@ -3,7 +3,7 @@ title: Roadmap
 icon: lucide/map
 ---
 
-<h6>Last updated: 25.11.2026</h6>
+<h6>Last updated: 01.12.2026</h6>
 
 # Roadmap
 
@@ -23,7 +23,7 @@ Phase 0 focusses on implementing all base functionality for constituting abstrac
 
 ## ✅ Phase 1: Content
 
-- ✅ **Mod support**: Modeling classes for density function types and datapack resources from common used worldgen libraries.
+- ✅ **Mod support**: Modeling classes for density function types and datapack resources from commonly used worldgen libraries.
 - ✅ **Macro infrastructure**: Decorators to help with creating macros.
 - ✅ **Spline generation**: Tools for generating spline configurations.
 - ✅ **Field validation**: Warn when values in fields of density functions are invalid.
@@ -32,5 +32,5 @@ Phase 0 focusses on implementing all base functionality for constituting abstrac
 ## 🚧 Phase 2: Optimization
 
 - 🚧 **Caching**: Ensure proper caching in complex scenarios.
-- 🧪 **Performance evaluation**: Debug methods for quantifying performance costs.
+- ✅ **Performance evaluation**: Debug methods for quantifying performance costs.
 - ❔ **AST optimization**: Optimize the abstract syntax tree to cost less performance.

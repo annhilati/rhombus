@@ -85,7 +85,6 @@ class DSLConfig(RhombusObject, metaclass=_DSLConfigMeta):
         ))
     
 
-# TODO: Make this more central. We saw in Aetherial Islands that this is good.
 class DatapackResourceConfig[T: DatapackResource](DSLConfig):
     _resource_type: ClassVar[type[T]]
     _reference: str | None = field(default=None, init=False)
@@ -146,7 +145,7 @@ class DatapackResourceConfig[T: DatapackResource](DSLConfig):
         
         Parameters: 
             dp (DataPack): A Beet datapack.
-            identifier: The identifier of the resource to extract.
+            identifier (str): The identifier of the resource to extract.
             keep_identifier (bool): Whether to keep the identifier for the resource
                 under which it was known in the datapack or to use a new generated one.
         """

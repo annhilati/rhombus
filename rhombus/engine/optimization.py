@@ -6,9 +6,8 @@ import dataclasses
 import sys
 
 from rhombus.core import DatapackNode, RhombusASTNode, DensityFunction, Reference, walk
-from rhombus.engine.analysis import count_node_values
+from rhombus.engine.analysis import count_node_values, TRUE_CACHERS
 from rhombus.std.builtin.density import Density
-import rhombus.library.vanilla.types as vt
 
 
 # Datapack density functions can have exceptionally deep ASTs.
@@ -18,7 +17,7 @@ if sys.getrecursionlimit() < 10000:
 
 
 
-
+# This needs a major rework
 def node_caching_transformer(
     root: DensityFunction,
     *conditions: Callable[[DensityFunction, dict[DatapackNode, int]], bool],
@@ -38,7 +37,7 @@ def node_caching_transformer(
 
         if isinstance(value, DensityFunction):
             is_already_cached_ref = isinstance(value, Reference) and isinstance(
-                value.definition, vt.cache
+                value.definition, tuple(TRUE_CACHERS)
             )
 
             new_nodes_being_cached = nodes_being_cached

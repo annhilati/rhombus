@@ -385,13 +385,8 @@ def cellular_noise(
         coords.z(),
     ).map(lambda c: caching.cache(c))
     
-    def get_jitter(n: Density, cx: AnyDensity, cy: AnyDensity, cz: AnyDensity) -> Density:
-        # No `cache()` inside `domain_pin`: `domain_pin` (`minecraft:domain_warp`) samples
-        # its input at a warped context; wrapping the inner `noise(n)` in `cache()` is  
-        # counterproductive and can cause stale cache hits. Partitioning/caching belongs
-        # on the outer shared nodes (`base_*`, `dist_sq`, `min_dist_sq`, `val`).
-        # TODO: Add this node to domain_pin and ~_shift
-        raw = coords.domain_pin(n, x=cx, y=cy, z=cz)
+    def get_jitter(r: Density, cx: AnyDensity, cy: AnyDensity, cz: AnyDensity) -> Density:
+        raw = coords.domain_pin(r, x=cx, y=cy, z=cz) # No caching since it would be bypassed
         return nn_upscale(math.clamp(raw * 2.5, -1.0, 1.0) * max_jitter, cell_xz, cell_y, cell_xz)
 
     # Pre-partition cell origins so all 9 / 27 neighbor lookups share the floor division

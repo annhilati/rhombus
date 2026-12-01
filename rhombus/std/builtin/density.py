@@ -108,7 +108,7 @@ class Density(RhombusObject):
         def build_reference() -> Reference:
             from rhombus import engine
             df_build = self.build()
-            df_build = engine.unwrap_nested_partitions(df_build)
+            df_build = engine.unwrap_nested_references(df_build)
             return Reference(identifier, definition=df_build)
 
         def repr(node: RhombusASTNode[Reference]) -> str:
@@ -144,7 +144,7 @@ class Density(RhombusObject):
         def build_partitioned() -> Reference:
             from rhombus import engine
             df_build = Density(value).build()
-            df_build = engine.unwrap_nested_partitions(df_build)
+            df_build = engine.unwrap_nested_references(df_build)
             return Reference(engine.generate_identifier(df_build.serialize_toplevel()), definition=df_build)
 
         return Density(RhombusASTNode.defer(build_partitioned, repr=lambda n: value.__repr__()))

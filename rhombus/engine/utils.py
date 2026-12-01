@@ -1,10 +1,13 @@
-__all__ = ["IDENTIFIER_PREAMBLE", "generate_identifier", "unwrap_nested_partitions"]
+__all__ = ["IDENTIFIER_PREAMBLE", "generate_identifier", "unwrap_nested_references"]
 
 import hashlib
 
 from rhombus.core import DatapackNode, DensityFunction, Reference, JSONDict, transform, JSON_hash
+from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.runtime import rho
 
+
+IDENTIFIER_PREAMBLE = "rhombus:generated/" # make this an environment variable?
 
 _ADJECTIVES = [
     "agile", "brave", "calm", "clever", "cool", "crazy", "eager", "epic",
@@ -37,9 +40,6 @@ _NOUNS = [
 ]
 
 
-IDENTIFIER_PREAMBLE = "rhombus:generated/"
-
-
 def generate_identifier(data: JSONDict) -> str:
     
     hash = JSON_hash(data)
@@ -56,37 +56,28 @@ def generate_identifier(data: JSONDict) -> str:
     return IDENTIFIER_PREAMBLE + identifier
 
 
-def unwrap_nested_partitions(df: DensityFunction) -> DensityFunction:
+TRUE_CACHERS = [vt.cache, lt.cache_2d, lt.cache_all_in_cell, lt.flat_cache] # Make these environment variables and populate by extensions?
+CACHE_LIKES = [lt.interpolated, vt.upscale]
+
+
+def unwrap_nested_references(df: DensityFunction) -> DensityFunction:
     """Inlines intermediate auto-generated references (such as nested caching functions)
     into the current node so they do not produce redundant separate files.
     """
-    import rhombus.library.vanilla.types as vt
-    import rhombus.library.vanilla.legacy_types as lt
-    from rhombus import engine
-
-    # TODO
-    caching_types = (
-        vt.cache,
-        lt.cache_2d,
-        lt.flat_cache,
-        lt.cache_all_in_cell,
-        lt.interpolated,
-    )
-
     while (
         isinstance(df, Reference)
-        and df.target.startswith(engine.IDENTIFIER_PREAMBLE)
+        and df.target.startswith(IDENTIFIER_PREAMBLE)
         and df.definition is not None
     ):
         df = df.definition
 
-    def _unwrap_caching_references(n: DatapackNode) -> DatapackNode:
+    def unwrap_caching_references(n: DatapackNode) -> DatapackNode:
         if (
             isinstance(n, Reference)
-            and n.target.startswith(engine.IDENTIFIER_PREAMBLE)
-            and isinstance(n.definition, caching_types)
-        ):
+            and n.target.startswith(IDENTIFIER_PREAMBLE)
+            and isinstance(n.definition, TRUE_CACHERS + CACHE_LIKES)
+        ): # TODO: could this not also be any mapped?
             return n.definition
         return n
 
-    return transform(df, _unwrap_caching_references)
+    return transform(df, unwrap_caching_references)

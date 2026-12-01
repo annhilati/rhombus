@@ -19,6 +19,8 @@ from rhombus.core import (
 from rhombus.library.vanilla import types as vt, legacy_types as lt 
 from rhombus import engine
 
+from .utils import TRUE_CACHERS
+
 
 @dataclass
 class DensityFunctionStats:
@@ -69,9 +71,6 @@ def count_node_values(node: DatapackNode) -> dict[DatapackNode, int]:
         counts[n] = counts.get(n, 0) + 1
 
     return counts
-
-
-TRUE_CACHERS = [vt.cache, lt.cache_2d, lt.cache_all_in_cell, lt.flat_cache] # TODO
 
 
 def _increment_type(target: dict[type[Any], int], obj: DatapackNode) -> None:

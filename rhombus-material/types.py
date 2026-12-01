@@ -13,7 +13,8 @@ class BlockState(CodecStruct):
     properties: JSONDict
 
 
-# NOTE: Some fields changed and conditions got added during the snapshots of datapack version 8. They are not included.
+# NOTE: Some fields changed and conditions got added during the snapshots of datapack version 8. They are not present.
+# NOTE: The noise_gradient material condition is also not present since it only existed for 5 snapshots.
 
 class MaterialRule(DatapackNode, versions=(8, ...)):
     type: ClassVar[str] # id or type? 
@@ -77,10 +78,7 @@ class noise_threshold(MaterialCondition):
     min_threshold: float
     max_threshold: float
     is_3d: bool = field(added_with=105)
-    
-
-# TODO: noise_gradient
-    
+      
     
 class Not(MaterialCondition):
     type: ClassVar[str] = "minecraft:not"
