@@ -326,7 +326,7 @@ def smax(
     result = next(it)
 
     for x in it:
-        diff_clamped = max(smoothing_factor - py_builtins.abs(result - x), 0.0)
+        diff_clamped = max(smoothing_factor - abs(result - x), 0.0)
         power = diff_clamped**degree
         denominator = (2 * degree) * (smoothing_factor ** (degree - 1))
 
@@ -361,7 +361,7 @@ def smin(
     result = next(it)
 
     for x in it:
-        diff_clamped = max(smoothing_factor - py_builtins.abs(result - x), 0.0)
+        diff_clamped = max(smoothing_factor - abs(result - x), 0.0)
         power = diff_clamped**degree
         denominator = (2 * degree) * (smoothing_factor ** (degree - 1))
 
@@ -438,7 +438,7 @@ def floordiv(dividend: AnyDensity, divisor: AnyDensity) -> Density:
 @macro(repr=lambda n: f"({n.args[0] if len(n.args) > 0 else n.kwargs["dividend"]!r} % {n.args[1] if len(n.args) > 1 else n.kwargs["modulus"]!r})")
 def mod(dividend: AnyDensity, modulus: AnyDensity) -> Density:
     """Calculates the remainder of the division of two arguments."""
-    return caching.optimize(
+    return caching.cache_where(
         dividend - modulus * floor(dividend / modulus),
         targets=(dividend, modulus),
         min_size=5

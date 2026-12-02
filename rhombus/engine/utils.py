@@ -1,8 +1,10 @@
 __all__ = ["IDENTIFIER_PREAMBLE", "generate_identifier", "unwrap_nested_references"]
 
+from typing import Callable
+import dataclasses
 import hashlib
 
-from rhombus.core import DatapackNode, DensityFunction, Reference, JSONDict, transform, JSON_hash
+from rhombus.core import DensityFunction, Reference, JSONDict, JSON_hash
 from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.runtime import rho
 
@@ -56,14 +58,30 @@ def generate_identifier(data: JSONDict) -> str:
     return IDENTIFIER_PREAMBLE + identifier
 
 
-TRUE_CACHERS = [vt.cache, lt.cache_2d, lt.cache_all_in_cell, lt.flat_cache] # Make these environment variables and populate by extensions?
-CACHE_LIKES = [lt.interpolated, vt.upscale]
+def _is_expensive_noise(n: vt.noise | lt.shifted_noise) -> bool:
+    if n.noise.is_reference:
+        return True
+    if n.noise.amplitude_modifiers:
+        return sum(1 for a in n.noise.amplitude_modifiers if a != 0) >= 1
+    return (n.noise.octave_count or 0) >= 1
+
+
+TRUE_CACHERS: list[type[DensityFunction]] = [vt.cache, lt.cache_2d, lt.cache_all_in_cell, lt.flat_cache] # TODO: Make these environment variables and populate by extensions?
+CACHE_LIKES: list[type[DensityFunction]] = [lt.interpolated, vt.upscale]
+EXPENSIVE_NODES: dict[type[DensityFunction], Callable[[DensityFunction], bool]] = { # NOTE: The functions return True when the nodes should be cached
+    vt.noise: _is_expensive_noise,
+    lt.shifted_noise: _is_expensive_noise,
+    vt.old_blended_noise: lambda n: n.xz_scale != 0 and n.y_scale != 0
+}
+DONT_CACHE_INSIDE: list[type[DensityFunction]] = [vt.domain_warp]
 
 
 def unwrap_nested_references(df: DensityFunction) -> DensityFunction:
-    """Inlines intermediate auto-generated references (such as nested caching functions)
-    into the current node so they do not produce redundant separate files.
+    """Inlines immediately nested auto-generated caching references (e.g. `flat_cache(cache_2d(...))`)
+    so chained cachers do not produce redundant separate files, while keeping shared subtrees intact.
     """
+    cacher_types = tuple(TRUE_CACHERS + CACHE_LIKES)
+
     while (
         isinstance(df, Reference)
         and df.target.startswith(IDENTIFIER_PREAMBLE)
@@ -71,13 +89,15 @@ def unwrap_nested_references(df: DensityFunction) -> DensityFunction:
     ):
         df = df.definition
 
-    def unwrap_caching_references(n: DatapackNode) -> DatapackNode:
-        if (
-            isinstance(n, Reference)
-            and n.target.startswith(IDENTIFIER_PREAMBLE)
-            and isinstance(n.definition, TRUE_CACHERS + CACHE_LIKES)
-        ): # TODO: could this not also be any mapped?
-            return n.definition
-        return n
+    if isinstance(df, cacher_types) and hasattr(df, "input"): # obviously, the cache's input is not trivial. This could be improved
+        inner = df.input
+        while (
+            isinstance(inner, Reference)
+            and inner.target.startswith(IDENTIFIER_PREAMBLE)
+            and isinstance(inner.definition, cacher_types)
+        ):
+            inner = unwrap_nested_references(inner.definition)
+        if inner is not df.input:
+            df = dataclasses.replace(df, input=inner)
 
-    return transform(df, unwrap_caching_references)
+    return df

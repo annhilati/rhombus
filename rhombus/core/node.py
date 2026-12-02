@@ -369,13 +369,35 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
         from rhombus import engine
         return engine.generate_identifier(self.serialize_toplevel())
 
-    def serialize_toplevel(self) -> JSONValue:
-        """Serializes the nodes data into the target format (usually a JSON
-        dictionary), like it would be used at the top of a file structure.
-        """
-        raise NotImplementedError(
-            f"Class {type(self).__name__} is missing implementation of serialize_toplevel()"
-        )
+    def serialize_toplevel(self) -> JSONDict:
+        """Serializes the node's data into a JSON dictionary using versioned `FieldMeta` rules."""
+        from rhombus.runtime import rho
+
+        active_env = rho
+        result: JSONDict = {}
+        node_label = getattr(self, "id", self.__class__.__name__)
+
+        for parameter, value in self.fields.items():
+            if value is None:
+                continue
+
+            json_key = parameter
+            if (meta := self.__class__.__rhombus_fields__.get(parameter)):
+                if not meta.is_present(active_env):
+                    continue
+                json_key = meta.get_appropriate_key(active_env, default=parameter)
+                if meta.validate:
+                    sig = inspect.signature(meta.validate)
+                    if len(sig.parameters) == 1:
+                        if not meta.validate(value):
+                            warnings.warn(f"Validation failed for field '{parameter}' of '{node_label}'")
+                    elif len(sig.parameters) == 2:
+                        if not meta.validate(value, self):
+                            warnings.warn(f"Validation failed for field '{parameter}' of '{node_label}'")
+
+            result[json_key] = serialize_any_inline(value)
+
+        return result
 
     def serialize_inline(self):
         """Serializes the nodes data into the target format (usually a JSON
@@ -389,13 +411,44 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
         return self.serialize_toplevel()
 
     @classmethod
-    def deserialize_toplevel(cls, data: JSONValue) -> Self:
-        """Creates an instance of this node class from data (usually a JSON
-        dictionary) like it would be found at the top of a file structure.
-        """
-        raise NotImplementedError(
-            f"Class {cls.__name__} is missing implementation of deserialize_toplevel()"
-        )
+    def deserialize_toplevel(cls, data: JSONDict) -> Self:
+        """Creates an instance of this node class from a JSON dictionary using versioned `FieldMeta` rules."""
+        from rhombus.runtime import rho
+
+        fields = annotated_fields(cls)
+        node_label = getattr(cls, "id", cls.__name__)
+        kwargs = {}
+
+        for parameter, tp in fields.items():
+            meta: FieldMeta | None = cls.__rhombus_fields__.get(parameter)
+            json_key = meta.get_appropriate_key(rho, default=parameter) if meta else parameter
+
+            found_key = None
+            if json_key in data:
+                found_key = json_key
+            else:
+                possible_keys = [parameter]
+                if meta and meta.legacy_keys:
+                    possible_keys.extend(meta.legacy_keys.values())
+                for pk in possible_keys:
+                    if pk in data:
+                        found_key = pk
+                        warnings.warn(
+                            f"Expected key '{json_key}' not found in JSON for '{node_label}'. "
+                            f"Falling back to alternative key '{pk}'."
+                        )
+                        break
+
+            if found_key is not None:
+                val = deserialize_any_inline(data[found_key], tp)
+                if meta and meta.validate and val is not None:
+                    sig = inspect.signature(meta.validate)
+                    if len(sig.parameters) == 1:
+                        if not meta.validate(val):
+                            warnings.warn(f"Validation failed for field '{parameter}' of '{node_label}'")
+                kwargs[parameter] = val
+
+        return cls(**kwargs)
 
     @classmethod
     def deserialize_inline(cls, data: JSONValue):

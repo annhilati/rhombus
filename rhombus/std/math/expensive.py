@@ -31,7 +31,7 @@ def sqrt(
     for _ in range(iterations):
         x = 0.5 * (x + (df / x))
 
-    return caching.optimize(x if df >= 0 else math.NaN, targets=(df))
+    return caching.cache_where(x if df >= 0 else math.NaN, targets=(df,))
 
 
 @macro
@@ -40,9 +40,9 @@ def exp(df: AnyDensity, terms: int = 4) -> Density:
     if terms < 1:
         raise ValueError("Need one term at least")
 
-    return caching.optimize(math.sum(Density(1), *(
+    return caching.cache_where(math.sum(Density(1), *(
         (df**k) / py_math.factorial(k) for k in range(1, terms + 1)
-    )), targets=(df))
+    )), targets=(df,))
 
 
 @macro
@@ -51,6 +51,6 @@ def ln(df: AnyDensity, terms: int = 4) -> Density:
     if terms < 1:
             raise ValueError("Need one term at least")
 
-    return caching.optimize(math.sum(*(
+    return caching.cache_where(math.sum(*(
         ((-1 if (k % 2 == 0) else 1) * ((df - 1)**k) / k) for k in range(1, terms + 1)
-    )) if df > 0 else math.NaN, targets=(df))
+    )) if df > 0 else math.NaN, targets=(df,))

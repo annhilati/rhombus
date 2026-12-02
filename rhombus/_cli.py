@@ -1,6 +1,5 @@
 from pathlib import Path
 from types import ModuleType
-from typing import Any
 from importlib import import_module
 from importlib.util import spec_from_file_location, module_from_spec
 import sys

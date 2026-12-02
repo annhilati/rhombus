@@ -97,30 +97,8 @@ class DatapackResource(DatapackNode):
         return engine.generate_identifier(self.serialize_toplevel())
 
 
-    def serialize_toplevel(self) -> JSONDict:
-        return {
-            parameter: serialize_any_inline(value)
-            for parameter, value in self.fields.items()
-            if value is not None
-        }
-
-
     def serialize_inline(self) -> str:
         return self.identifier
-
-
-    @classmethod
-    def deserialize_toplevel(cls, data: JSONDict) -> Self:
-        fields = annotated_fields(cls)
-
-        return cls(
-            **{
-                parameter: deserialize_any_inline(value, tp)
-                for parameter, value in data.items()
-                if parameter in fields
-                for tp in (fields[parameter],)
-            }
-        )
 
 
     @classmethod

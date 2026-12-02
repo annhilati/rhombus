@@ -21,7 +21,7 @@ class RhombusObject:
         
         files: set[tuple[str, BeetFile]] = set()
 
-        if identifier is not None:
+        if identifier is not ...:
             identifier = "minecraft:" + identifier if not ":" in identifier else identifier
         build = self.build()
         

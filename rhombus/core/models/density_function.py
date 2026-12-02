@@ -42,38 +42,15 @@ class DensityFunction(DatapackNode):
     # ======// Serialization //===================================================================//
 
     def serialize_toplevel(self) -> JSONDict:
-        active_env = rho
-
         type_id = self.id
         if (legacy_values := self.__class__.__rhombus_legacy_values__.get("id")):
             ns = self.__class__.__rhombus_namespace__
             for threshold, val in sorted(legacy_values.items(), reverse=False):
-                if active_env._check_version(threshold, namespace=ns) is False:
+                if rho._check_version(threshold, namespace=ns) is False:
                     type_id = val
                     break
 
-        result = {"type": type_id}
-                
-        for parameter, value in self.fields.items():
-            if value is None:
-                continue
-            
-            json_key = parameter
-            if (meta := self.__class__.__rhombus_fields__.get(parameter)):
-                if not meta.is_present(active_env):
-                    continue
-                json_key = meta.get_appropriate_key(active_env, default=parameter)
-                if meta.validate:
-                    sig = inspect.signature(meta.validate)
-                    if len(sig.parameters) == 1:
-                        if not meta.validate(value):
-                            warnings.warn(f"Validation failed for field '{parameter}' of '{self.id}'")
-                    elif len(sig.parameters) == 2:
-                        if not meta.validate(value, self):
-                            warnings.warn(f"Validation failed for field '{parameter}' of '{self.id}'")
-            result[json_key] = serialize_any_inline(value)
-            
-        return result
+        return {"type": type_id} | super().serialize_toplevel()
 
     # serialize_inline() is inherited from RhombusASTNode
 
@@ -113,45 +90,7 @@ class DensityFunction(DatapackNode):
                     f"Cannot deserialize density function from type '{type(data).__name__}' at top level"
                 )
 
-        fields = annotated_fields(cls)
-        
-        kwargs = {}
-        for parameter, tp in fields.items():
-            meta: FieldMeta = cls.__rhombus_fields__.get(parameter)
-            json_key = parameter
-            if meta:
-                json_key = meta.get_appropriate_key(rho, default=parameter)
-            
-            # Check the expected json_key first
-            found_key = None
-            if json_key in data:
-                found_key = json_key
-            else:
-                # If not found, try all other possible keys (allows deserializing JSON from any version)
-                possible_keys = [parameter]
-                if meta and meta.legacy_keys:
-                    possible_keys.extend(meta.legacy_keys.values())
-                for pk in possible_keys:
-                    if pk in data:
-                        found_key = pk
-                        warnings.warn(
-                            f"Expected key '{json_key}' not found in JSON for '{cls.id}'. "
-                            f"Falling back to alternative key '{pk}'."
-                        )
-                        break
-            
-            if found_key:
-                val = deserialize_any_inline(data[found_key], tp)
-                if meta and meta.validate and val is not None:
-                    import inspect
-                    sig = inspect.signature(meta.validate)
-                    if len(sig.parameters) == 1:
-                        if not meta.validate(val):
-                            warnings.warn(f"Validation failed for field '{parameter}' of '{cls.id}'")
-                    # 2-arg validators require the node instance which isn't created yet during deserialization
-                kwargs[parameter] = val
-                
-        return cls(**kwargs)
+        return super().deserialize_toplevel(data)
 
     @classmethod
     def deserialize_inline(cls, data: JSONDict | float | int | str) -> Self:

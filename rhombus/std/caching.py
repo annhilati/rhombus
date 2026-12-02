@@ -5,12 +5,13 @@ __all__ = [
     "cache_all_in_cell",
     "upscale",
     "optimize",
+    "cache_where",
 ]
 
 from typing import Literal, Callable, Iterable, Any
 import warnings
 
-from rhombus.core import DensityFunction, Reference, JSON_hash
+from rhombus.core import DensityFunction, Reference
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 
@@ -187,48 +188,65 @@ def upscale(
 def optimize(
     df: AnyDensity,
     *,
-    targets: Iterable[AnyDensity] = Any,
-    target_types: Iterable[type[DensityFunction]] = Any,
-    min_size: int = 5,
-    min_occurances: int = 2,
-    caching_function: DensityFunction | Callable[[DensityFunction], AnyDensity] = vt.cache
+    min_size: int = 12,
+    min_occurrences: int = 2,
 ) -> Density:
-    """The caching optimizer transforms a `Density`, such that it performs better by
-    wrapping certain parts of the density function's abstract syntax tree in a caching function.
-    
+    """Optimizes a `Density` by automatically caching recurring expensive or large subtrees.
+
     Parameters:
-        targets (Iterable[AnyDensity]): If specified only nodes identical to one of these will be wrapped.
-        target_types (Iterable[AnyDensity]): If specified only nodes that are of one of these types will be wrapped.
-        min_size (int): Minimum number of subnodes a node needs to have for the wrapper to be applied.
-        min_occurances (int): Minimum number of occurances a node needs to have in the density tree for the wrapper to be applied.
-        caching_function (Callable[[DensityFunction], AnyDensity]): Wrapper that is applied around applicable nodes.
+        targets (Iterable[AnyDensity]): Additional subtrees that should always be cached if they recur.
+        min_size (int): Minimum number of subnodes a pure arithmetic subtree needs to have to be cached.
+        min_occurrences (int): Minimum number of occurrences in the tree to be cached.
     """
-    if targets is Any:
-        targets = ()
-    if target_types is Any:
-        target_types = ()
-    
+    return Density(
+        engine.optimize_density_function(
+            df.build(),
+            min_size=min_size,
+            min_occurrences=min_occurrences,
+        )[0]
+    )
+
+
+@macro
+def cache_where(
+    df: AnyDensity,
+    *,
+    targets: Iterable[AnyDensity] = (),
+    target_types: Iterable[type[DensityFunction]] = (),
+    min_size: int = 5,
+    min_occurrences: int = 2,
+    caching_function: Callable[[DensityFunction], Any] = vt.cache,
+) -> Density:
+    """Wraps matching nodes of a `Density` in a custom caching function.
+
+    Parameters:
+        targets (Iterable[AnyDensity]): If specified, only nodes identical to one of these will be wrapped.
+        target_types (Iterable[type[DensityFunction]]): If specified, only nodes of one of these types will be wrapped.
+        min_size (int): Minimum number of subnodes a node needs to have for the wrapper to be applied.
+        min_occurrences (int): Minimum number of occurrences a node needs to have in the density tree for the wrapper to be applied.
+        caching_function (Callable[[DensityFunction], Any]): Wrapper that is applied around matching nodes.
+    """
     conditions = [
-        engine.Conditions.occurrences_satisfy(lambda n: n >= min_occurances),
-            # check number of occurances first because it is a lot cheaper and can break by short circuit
+        engine.Conditions.occurrences_satisfy(lambda n: n >= min_occurrences),
         engine.Conditions.size_satisfies(lambda n: n >= min_size),
     ]
-    
+
     if (targets_list := [n.AST for n in targets if isinstance(n, Density)]):
         conditions.append(engine.Conditions.is_one_of(targets_list))
-        
-    if (target_types_list := [t for t in target_types]):
-        conditions.append(engine.Conditions.is_of_type(target_types_list))
-        
-    transformer: Callable[[DensityFunction], DensityFunction] = lambda node: Reference(
-        engine.generate_identifier(node.serialize_toplevel()),
-        definition=Density(caching_function(node)).build()
-    )
-        
+
+    if (target_types_list := list(target_types)):
+        conditions.append(engine.Conditions.is_of_type(*target_types_list))
+
+    def transformer(node: DensityFunction) -> DensityFunction:
+        return Reference(
+            engine.generate_identifier(node.serialize_toplevel()),
+            definition=Density(caching_function(node)).build(),
+        )
+
     return Density(
-        engine.node_caching_transformer(
+        engine.transform_density_tree(
             df.build(),
             *conditions,
-            transformer=transformer
+            transformer=transformer,
         )[0]
     )

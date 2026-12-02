@@ -377,7 +377,7 @@ class Causality:
         for condition, branch_value in reversed(self._cases):
             result = condition._compile(branch_value, result)
             inputs.update(condition._inputs)
-        return caching.optimize(Density(result), targets=[Density(inp) for inp in inputs])
+        return caching.cache_where(Density(result), targets=[Density(inp) for inp in inputs])
 
 
 class _ElseWhenBuilder(ConditionSelector):
