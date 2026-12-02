@@ -174,11 +174,11 @@ def macro(
     for writing density functions:
     
     - Values for parameters annotated with `AnyDensity` will automatically be coerced
-        to the `Density` type.
+      to the `Density` type.
     - Allows defining functions decorated with the `@implementation` decorator inside
-        the function to provide lazily chosen version-dependent implementations.
+      the function to provide lazily chosen version-dependent implementations.
     - Allows using Python's `if / elif / else` syntax as well as special macros with
-        `with`-statements inside the function.
+      `with`-statements inside the function.
     
     All macros are pricipially lazy and will not be executed until the build process is issued.
     Thus `~.build()` can be called on `Density` objects within macros without any

@@ -4,6 +4,8 @@ import beet
 import beet.contrib.worldgen as worldgen
 
 from rhombus.core import DensityFunction, constant, Reference, Unknown
+from rhombus.library.vanilla import types as vt
+from rhombus.std.noise import Noise
 
 from rhombus import rho
 
@@ -72,8 +74,6 @@ def test_Unknown_type():
 
 
 def test_deserialize_noise_types():
-    from rhombus.std.noise import Noise
-    import rhombus.library.vanilla.types as vt
 
     df = DensityFunction.deserialize_toplevel(
         {"type": "minecraft:noise", "noise": "minecraft:cave_cheese", "xz_scale": 1.0, "y_scale": 2.0}

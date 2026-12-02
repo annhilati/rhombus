@@ -1,13 +1,13 @@
 from rhombus import Density
 from rhombus.library.vanilla import types
 from rhombus.runtime import rho
+from rhombus import engine
 
 import beet
 import beet.contrib.worldgen as worldgen
 
 
 def test_partitioning():
-    from rhombus import engine
 
     assert Density.partitioned(1.0).build() == (
         types.Reference(

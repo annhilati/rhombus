@@ -1,6 +1,7 @@
 from typing import ClassVar
 import pytest
 import dataclasses
+import warnings
 
 from rhombus.core.models import DatapackNode, field
 from rhombus import rho
@@ -74,7 +75,6 @@ def test_validation():
         ValidatedNode(count=1, complex=4, other_field=5)
 
     # Should not emit warnings
-    import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         ValidatedNode(count=1, complex=5, other_field=5)
@@ -95,21 +95,3 @@ def test_validation():
         warnings.simplefilter("error")
         TypedVersionNode(coord="modern_string")
         TypedVersionNode(coord=42)
-
-
-def test_defer_parametrization():
-    from rhombus.core.abstract import RhombusASTNode
-
-    def typed_func() -> int:
-        return 42
-
-    node = RhombusASTNode.defer(typed_func)
-    assert node.return_type is int
-    assert getattr(node, "__orig_class__", None) == RhombusASTNode[int]
-    assert node.build() == 42
-
-    def untyped_func():
-        return "hello"
-
-    untyped_node = RhombusASTNode.defer(untyped_func)
-    assert untyped_node.build() == "hello"

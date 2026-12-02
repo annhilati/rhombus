@@ -222,8 +222,8 @@ The easiest way to support the Rhombus project is to propagate its use in your p
 <details>
 <summary>Show</summary>
 
-- gegy – for their improvements of the worldgen system which they consulted the community for
-- abkwreu – for inspiring me how to implement syntactic conditionality
+- gegy – for their improvements to the worldgeneration system, and for consulting the community on the matter
+- abkwreu – for inspiring me to explore how syntactic conditionality can be implemented
 - AtronixMH48 – for testing out Rhombus in it's early stages
 
 **For their work in the field**

@@ -1,4 +1,4 @@
-from rhombus.core.models import DatapackNode, serialize_any_inline, deserialize_any_inline
+from rhombus.core import DatapackNode, DatapackResource, DensityFunction, serialize_any_inline, deserialize_any_inline
 
 
 class DummyNode(DatapackNode):
@@ -36,7 +36,6 @@ def test_deserialize_node():
 
 
 def test_deserialize_forward_ref_and_custom_node():
-    from rhombus.core import DatapackResource, DensityFunction
 
     class CustomConfig(DatapackResource):
         scale: float = 1.0
