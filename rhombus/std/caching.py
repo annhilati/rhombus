@@ -194,7 +194,6 @@ def optimize(
     """Optimizes a `Density` by automatically caching recurring expensive or large subtrees.
 
     Parameters:
-        targets (Iterable[AnyDensity]): Additional subtrees that should always be cached if they recur.
         min_size (int): Minimum number of subnodes a pure arithmetic subtree needs to have to be cached.
         min_occurrences (int): Minimum number of occurrences in the tree to be cached.
     """
@@ -213,7 +212,7 @@ def cache_where(
     *,
     targets: Iterable[AnyDensity] = (),
     target_types: Iterable[type[DensityFunction]] = (),
-    min_size: int = 5,
+    min_size: int = 12,
     min_occurrences: int = 2,
     caching_function: Callable[[DensityFunction], Any] = vt.cache,
 ) -> Density:

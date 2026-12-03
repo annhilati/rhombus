@@ -1,6 +1,9 @@
 import { DensityFunction, Interval } from 'deepslate'
+import { applyPatches } from 'deepslate-worldgen-mods/patches'
 import { DomainWarp } from './domain-warp'
 import { Upscale } from './upscale'
+
+applyPatches();
 
 export { DomainWarp } from './domain-warp'
 export { Upscale } from './upscale'

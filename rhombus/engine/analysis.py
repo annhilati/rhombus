@@ -2,6 +2,10 @@ __all__ = [
     "count_node_values",
     "analyze_complexity",
     "DensityFunctionComplexityInfo",
+    "DensityFunctionStats",
+    "DatapackResourceStats",
+    "ResourceTypeStats",
+    "NodeGroupStats",
 ]
 
 
@@ -35,12 +39,22 @@ class DensityFunctionStats:
 
 
 @dataclass
-class DatapackResourceStats:
+class ResourceTypeStats:
     unique_definitions: int = 0
-    definitions_by_type: dict[type[DatapackResource], int] = field(default_factory=dict)
-    definition_uses: int = 0
+    effective_uses: int = 0
+    total_uses: int = 0
     unique_unknown_references: int = 0
     unknown_reference_uses: int = 0
+
+
+@dataclass
+class DatapackResourceStats:
+    unique_definitions: int = 0
+    effective_uses: int = 0
+    total_uses: int = 0
+    unique_unknown_references: int = 0
+    unknown_reference_uses: int = 0
+    types: dict[type[DatapackResource], ResourceTypeStats] = field(default_factory=dict)
 
 
 @dataclass
@@ -91,6 +105,7 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
     def visit(
         value: DatapackNode | Any,
         we_are_in_cached: bool = False,
+        parent_already_cached: bool = False,
         active_refs: frozenset[str] = frozenset(),
     ) -> None:
         
@@ -106,6 +121,7 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
                         visit(
                             value.definition,
                             we_are_in_cached=we_are_in_cached,
+                            parent_already_cached=parent_already_cached,
                             active_refs=active_refs | {value.identifier},
                         )
                     return
@@ -119,7 +135,8 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
             out.density_functions.total += 1
             _increment_type(out.density_functions.total_counts, value)
 
-            if not we_are_in_cached or value not in visited_cached_dfs:
+            already_counted = parent_already_cached or (we_are_in_cached and value in visited_cached_dfs)
+            if not already_counted:
                 if we_are_in_cached:
                     visited_cached_dfs.add(value)
                 out.density_functions.effective += 1
@@ -129,45 +146,65 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
                 we_are_in_cached = True
 
             for child_node in value.fields.values():
-                visit(child_node, we_are_in_cached=we_are_in_cached, active_refs=active_refs)
+                visit(
+                    child_node,
+                    we_are_in_cached=we_are_in_cached,
+                    parent_already_cached=already_counted,
+                    active_refs=active_refs,
+                )
 
         elif isinstance(value, DatapackResource):
+            res_type = type(value)
+            type_stats = out.datapack_resources.types.setdefault(res_type, ResourceTypeStats())
+
             if value.is_reference:
                 out.datapack_resources.unknown_reference_uses += 1
+                type_stats.unknown_reference_uses += 1
                 if value.identifier not in visited_resource_refs:
                     visited_resource_refs.add(value.identifier)
                     out.datapack_resources.unique_unknown_references += 1
+                    type_stats.unique_unknown_references += 1
                 return
 
-            out.datapack_resources.definition_uses += 1
+            out.datapack_resources.total_uses += 1
+            type_stats.total_uses += 1
+            if not parent_already_cached:
+                out.datapack_resources.effective_uses += 1
+                type_stats.effective_uses += 1
+
             if value not in visited_resources:
                 visited_resources.add(value)
                 out.datapack_resources.unique_definitions += 1
-                _increment_type(out.datapack_resources.definitions_by_type, value)
+                type_stats.unique_definitions += 1
                 for child_node in value.fields.values():
-                    visit(child_node, we_are_in_cached=we_are_in_cached, active_refs=active_refs)
+                    visit(
+                        child_node,
+                        we_are_in_cached=we_are_in_cached,
+                        parent_already_cached=parent_already_cached,
+                        active_refs=active_refs,
+                    )
 
         elif isinstance(value, CodecStruct):
             out.codec_structs.total += 1
             _increment_type(out.codec_structs.counts, value)
             for child_node in value.fields.values():
-                visit(child_node, we_are_in_cached=we_are_in_cached, active_refs=active_refs)
+                visit(child_node, we_are_in_cached=we_are_in_cached, parent_already_cached=parent_already_cached, active_refs=active_refs)
 
         elif isinstance(value, DatapackNode):
             out.other.total += 1
             _increment_type(out.other.counts, value)
             for child_node in value.fields.values():
-                visit(child_node, we_are_in_cached=we_are_in_cached, active_refs=active_refs)
+                visit(child_node, we_are_in_cached=we_are_in_cached, parent_already_cached=parent_already_cached, active_refs=active_refs)
 
         elif isinstance(value, dict):
             for item in value.keys():
-                visit(item, we_are_in_cached, active_refs)
+                visit(item, we_are_in_cached, parent_already_cached, active_refs)
             for item in value.values():
-                visit(item, we_are_in_cached, active_refs)
+                visit(item, we_are_in_cached, parent_already_cached, active_refs)
 
         elif isinstance(value, (list, tuple, set, frozenset)):
             for item in value:
-                visit(item, we_are_in_cached, active_refs)
+                visit(item, we_are_in_cached, parent_already_cached, active_refs)
 
     root = node
     while isinstance(root, Reference) and root.identifier.startswith(engine.IDENTIFIER_PREAMBLE) and root.definition is not None:

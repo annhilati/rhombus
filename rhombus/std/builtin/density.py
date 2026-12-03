@@ -13,7 +13,7 @@ from rhombus.core.abstract import RhombusASTNode
 from rhombus.core.models import DensityFunction, constant, Reference
 from rhombus.core.utils import JSONDict
 from rhombus.std.builtin.rhombus_object import RhombusObject
-from rhombus.runtime import datapack_handler, rho
+from rhombus.runtime import datapack_handler, rho, FROM_CONTEXT
 
 
 type AnyDensity = Density | RhombusASTNode[DensityFunction] | DensityFunction | float | int | str
@@ -151,9 +151,14 @@ class Density(RhombusObject):
 
 
     @classmethod
-    def from_dict(cls, dict: JSONDict) -> Density:
+    @datapack_handler # TODO: Remove dp parameter, get reference resolving clear in the environment
+    def from_dict(cls, dict: JSONDict, dp: beet.DataPack = FROM_CONTEXT) -> Density:
         """Creates a `Density` object from a density function definition dictionary."""
-        return Density(RhombusASTNode.defer(lambda: DensityFunction.deserialize_toplevel(dict)))
+        @datapack_handler
+        def _deserialize(dp: beet.DataPack):
+            return DensityFunction.deserialize_toplevel(dict)
+
+        return Density(RhombusASTNode.defer(lambda: _deserialize(dp=dp)))
 
 
     @classmethod
