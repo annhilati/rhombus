@@ -11,18 +11,14 @@ __all__ = [
 
 from typing import ClassVar, Self
 import warnings
-import inspect
 
 from beet.contrib.worldgen import WorldgenDensityFunction
 
 from rhombus.core.node import (
     DatapackNode,
-    FieldMeta,
     field,
-    deserialize_any_inline,
-    serialize_any_inline,
 )
-from rhombus.core.utils import JSONDict, JSONValue, BeetFile, annotated_fields
+from rhombus.core.utils import JSONDict, JSONValue, BeetFile
 from rhombus.runtime import rho
 
 
@@ -75,7 +71,7 @@ class DensityFunction(DatapackNode):
                 if target_class is None:
                     warnings.warn(
                         f"Could not deserialize density function with type '{type_field}' from dictionary "
-                        "because no DensityFunction subclass with that id is defined. "
+                        "because no DensityFunction class with that id is defined. "
                         "A 'Unknown' type instance was created instead, containing the raw data."
                     )
                     return Unknown.deserialize_toplevel(data)
@@ -86,8 +82,8 @@ class DensityFunction(DatapackNode):
             elif isinstance(data, (int, float)):
                 return constant(float(data))
             elif isinstance(data, str):
+                warnings.warn(f"Deserializing a density function reference at top-level: {data!r}")
                 return Reference.deserialize_inline(data)
-                # TODO: Check this
             else:
                 raise TypeError(
                     f"Cannot deserialize density function from type '{type(data).__name__}' at top level"
@@ -163,7 +159,7 @@ class Reference(DensityFunction):
         return self.target
 
     @classmethod
-    def deserialize_inline(cls, data: str):
+    def deserialize_inline(cls, data: str) -> Self | DensityFunction:
         data = "minecraft:" + data if ":" not in data else data
 
         dp = rho.datapack

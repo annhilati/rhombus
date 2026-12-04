@@ -22,10 +22,6 @@ from . import types
 
 __extension__ = ModExtension(
     name="Lithostitched",
-    preview_scripts=[
-        files("rhombus.support.lithostitched").joinpath("fastnoise-lite.ts"),
-        files("rhombus.support.lithostitched").joinpath("deepslate.ts"),
-    ],
     preview_beet_file_extensions={LithostitchedFastNoiseConfig},
     density_functions={
         cls.id: cls

@@ -126,11 +126,7 @@ def check_type(value: Any, annotation: Annotation) -> bool:
 
 
 def JSON_hash(data: JSONDict) -> str:
-    """Creates a UUID-string without dashes based of a JSON dictionary.
-    
-    When `human_readable_names` is `True` in the active Rhombus environment,
-    a more memorable word group is returned.
-    """
+    """Creates a UUID-string without dashes based of a JSON dictionary."""
     encoded_str = json.dumps(
         data, sort_keys=True, ensure_ascii=True, separators=(",", ":")
     ).encode("utf-8")
@@ -138,11 +134,22 @@ def JSON_hash(data: JSONDict) -> str:
     return str(uuid.UUID(bytes=hash_digest[:16])).replace("-", "")
 
 
+def make_hashable(value: Any) -> Any:
+    """Recursively converts unhashable built-in containers (list, dict, set) into hashable equivalents."""
+    if isinstance(value, (list, tuple)):
+        return tuple(make_hashable(v) for v in value)
+    if isinstance(value, set):
+        return frozenset(make_hashable(v) for v in value)
+    if isinstance(value, dict):
+        return frozenset((make_hashable(k), make_hashable(v)) for k, v in value.items())
+    return value
+
+
 # ======// Dataclasses //=========================================================================//
 
 
 def fields(o: DataclassInstance) -> dict[str, Any]:
-    "Returns the fields of a dataclass instance, that are present in the init, with their values."
+    """Returns the fields of a dataclass instance, that are present in the init, with their values."""
     try:
         flds = dataclasses.fields(o)
     except TypeError:
@@ -173,17 +180,6 @@ def annotated_fields(o: Dataclass) -> dict[str, Annotation]:
 
 
 # ======// Global Bindings //=====================================================================//
-
-
-def make_hashable(value: Any) -> Any:
-    """Recursively converts unhashable built-in containers (list, dict, set) into hashable equivalents."""
-    if isinstance(value, (list, tuple)):
-        return tuple(make_hashable(v) for v in value)
-    if isinstance(value, set):
-        return frozenset(make_hashable(v) for v in value)
-    if isinstance(value, dict):
-        return frozenset((make_hashable(k), make_hashable(v)) for k, v in value.items())
-    return value
 
 
 class GlobalBinding[T]:

@@ -265,7 +265,7 @@ class LazyDispatcher:
             else:
                 ns, ver = self.default_ns, v
             is_dp = (ns == "datapack")
-            return (ns, parse_version_specifier(ver, interpret_as_game_version_convert_to_datapack_version=is_dp))
+            return (ns, parse_version_specifier(ver, is_game_version=is_dp))
 
         for since_v, until_v, impl_func in impls:
             p_since = _parse_impl_spec(since_v)

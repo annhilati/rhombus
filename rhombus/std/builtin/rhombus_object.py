@@ -1,4 +1,4 @@
-__all__ = ["RhombusObject", "DSLConfig", "DatapackResourceConfig", "field"]
+__all__ = ["RhombusObject", "DatapackNodeConfig", "DatapackResourceConfig", "field"]
 
 
 from dataclasses import Field, dataclass, field, fields as dataclass_fields
@@ -12,11 +12,22 @@ from rhombus.runtime import datapack_handler
 
 
 class RhombusObject:
+    """Base class for types that can be compiled to datapack files for the Beet framework.
+    
+    ## Required Method Implementations
+        **build** : *Self -> DatapackNode*
+        Builds a `DatapackNode` from the `RhombusObject`.
+    """
     
     def build(self) -> DatapackNode:
+        """Builds a `DatapackNode` from the object."""
         raise NotImplementedError
 
-    def compile(self, identifier: str = ...) -> set[tuple[str, BeetFile]]: 
+    def compile(self, identifier: str = ...) -> set[tuple[str, BeetFile]]:
+        """Compiles the object and all its dependencies to datapack file for the Beet framework.
+        
+        **TIP:** To use file data without the Beet framework, see the `BeetFile` protocol.
+        """
         from rhombus import engine
         
         files: set[tuple[str, BeetFile]] = set()
@@ -48,6 +59,13 @@ class RhombusObject:
 
 
     def implement(self, dp: beet.DataPack, identifier: str = ...) -> None:
+        """Implements the object and all its dependencies in a Beet datapack.
+        
+        Parameters:
+            dp (DataPack): A Beet datapack.
+            identifier (str): Optional identifier under which the resource will be located in the datapack.
+                If ommitted, a deterministically generated identifier will be used.
+        """
 
         files = self.compile(identifier)
         for id, file in files:
@@ -64,13 +82,21 @@ class _DSLConfigMeta(type):
         cls = super().__new__(mcls, name, bases, ns)
         cls = dataclass(cls, eq=True)
         if "__hash__" not in ns and "DSLConfig" in globals():
-            cls.__hash__ = DSLConfig.__hash__
+            cls.__hash__ = DatapackNodeConfig.__hash__
         return cls
 
 
-class DSLConfig(RhombusObject, metaclass=_DSLConfigMeta):
-    """The **`DSLConfig`** base class is a helper class for data models.
+class DatapackNodeConfig(RhombusObject, metaclass=_DSLConfigMeta):
+    """Base class for types that represent a `DatapackNode` in a way that is not limited to a pure data model.
     
+    Fields can be declared just like in regular dataclasses.
+    
+    ## Required Method Implementations
+        **build** : *Self -> DatapackNode*
+        Builds a `DatapackNode` from the `DSLConfig`.
+        
+    ## Inherits from
+        **RhombusObject** : to adopt logic for compiling to files for the Beet framework.
     """
     # This class was introduced to allow datapack resources to have density function fields,
     # while users can use the Density type instead of DensityFunction.
@@ -85,7 +111,21 @@ class DSLConfig(RhombusObject, metaclass=_DSLConfigMeta):
         ))
     
 
-class DatapackResourceConfig[T: DatapackResource](DSLConfig):
+class DatapackResourceConfig[T: DatapackResource](DatapackNodeConfig):
+    """Base class for types that specifically represent a `DatapackResource` in a way that is not limited to a pure data model.
+    Also handles naming and referencing for datapack resources.
+    
+    Fields can be declared just like in regular dataclasses.
+    
+    ## Required Method Implementations
+        **build** : *Self -> DatapackResource*
+        Builds a `DatapackResource` from the `DatapackResourceConfig`.
+            When implementing, assume that the resource to be built is neither a reference nor a named definition.
+        
+    ## Inherits from
+        **DatapackNodeConfig** : to adopt automatic dataclass transformation.
+        **RhombusObject** : to adopt logic for compiling to files for the Beet framework.
+    """
     _resource_type: ClassVar[type[T]]
     _reference: str | None = field(default=None, init=False)
     
@@ -107,17 +147,18 @@ class DatapackResourceConfig[T: DatapackResource](DSLConfig):
             cls.build = wrapped_build
         
     def build(self) -> DatapackResource: # -> T is useless here
-        "**DEVELOPER'S NOTE:** `build` is to be assumed, that the resource is neither a reference nor a named definition."
         raise NotImplementedError
     
     @classmethod
     def refer(cls, identifier: str):
+        """Creates a reference to an externally provided resource."""
         identifier = "minecraft:" + identifier if ":" not in identifier else identifier
         obj = cls(**{f: None for f in annotated_fields(cls) if f != "_reference"})
         obj._reference = identifier
         return obj
     
     def named(self, identifier: str):
+        """Assignes an identifier to this resource under which it will be located in the datapack when implemented."""
         identifier = "minecraft:" + identifier if ":" not in identifier else identifier
         self._reference = identifier
         return self
@@ -125,10 +166,12 @@ class DatapackResourceConfig[T: DatapackResource](DSLConfig):
     
     @property
     def is_reference(self) -> bool:
+        """Whether this resource is a reference to an externally provided resource, without definition."""
         return all(v is None for f, v in fields(self).items()) and self._reference is not None
     
     @property
     def is_named(self) -> bool:
+        """Whether this resource is assigned an identifier, but is also defined."""
         return not all(v is None for f, v in fields(self).items()) and self._reference is not None
     
     
@@ -141,13 +184,13 @@ class DatapackResourceConfig[T: DatapackResource](DSLConfig):
     @classmethod
     @datapack_handler
     def from_datapack(cls, dp: beet.DataPack, identifier: str, *, keep_identifier: bool = True) -> Self | None:
-        """Extracts an instance of the resource from a Beet datapack.
+        """Creates an instance of the resource from a Beet datapack.
         
-        Parameters: 
+        Parameters:
             dp (DataPack): A Beet datapack.
             identifier (str): The identifier of the resource to extract.
             keep_identifier (bool): Whether to keep the identifier for the resource
-                under which it was known in the datapack or to use a new generated one.
+                under which it was known in the datapack or to use a new deterministically generated one.
         """
 
         identifier = "minecraft:" + identifier if ":" not in identifier else identifier

@@ -21,18 +21,21 @@ if TYPE_CHECKING:
 # ======// Versioning //==========================================================================//
 
 type DatapackVersion = float | int
+"Number representing a datapack version like `10` or `125.1`."
 type VersionString = str
+"String representing a hierarchical version of unspecified kind like `'1.18.2'` or `'26.1'`."
 type VersionTuple = tuple[int, ...]
+"Tuple of integers representing a hierarchical version of unspecified kind like `(1, 18, 2)` or `(26, 1)`."
 type NamespacedVersion = tuple[str, VersionTuple]
+"Tuple of an identifier and a VersionTuple representing the version of a specific environment."
 
-
-def parse_version_specifier(spec: DatapackVersion | VersionString | VersionTuple, interpret_as_game_version_convert_to_datapack_version: bool = False) -> VersionTuple:
+def parse_version_specifier(spec: DatapackVersion | VersionString | VersionTuple, is_game_version: bool = False) -> VersionTuple:
     
     def parse_VersionString(spec: VersionString) -> VersionTuple:
         return tuple(int(p) for p in spec.split("."))
     
     if isinstance(spec, (int, float)):
-        if interpret_as_game_version_convert_to_datapack_version:
+        if is_game_version:
             try:
                 return parse_version_specifier(get_Minecraft_datapack_version(str(float(spec))))
             except ValueError:
@@ -45,7 +48,7 @@ def parse_version_specifier(spec: DatapackVersion | VersionString | VersionTuple
         return parts
     
     elif isinstance(spec, str):
-        if interpret_as_game_version_convert_to_datapack_version:
+        if is_game_version:
             try:
                 return parse_version_specifier(get_Minecraft_datapack_version(spec))
             except ValueError:
@@ -58,7 +61,7 @@ def parse_version_specifier(spec: DatapackVersion | VersionString | VersionTuple
     elif isinstance(spec, tuple):
         if not all(isinstance(part, int) for part in spec):
             raise ValueError(f"Some parts of {spec} are not of type int or float")
-        if interpret_as_game_version_convert_to_datapack_version:
+        if is_game_version:
             try:
                 return parse_version_specifier(get_Minecraft_datapack_version(".".join(str(p) for p in spec)))
             except ValueError:
@@ -98,9 +101,6 @@ class RhombusEnvironment:
         functions in other files will be inlined, such that they are no longer
         different files but one combined abstract syntax tree instead.
         """
-        self.fetch_reference_definition_from_context: bool = False
-        """When `True`, references will try to fetch their definitions from the datapack context on instantiation.
-        """
 
         self.human_readable_names: bool = False
         """When `True`, automatically generated datapack
@@ -114,14 +114,7 @@ class RhombusEnvironment:
 
         # Preview
         self.preview_beet_file_extensions: set[type["BeetFile"]] = set()
-        "Set of `BeetFile` representing datapack files to include when previewing a datapack."  # This was introduces for the CLI, so extensions can be stated
-        self.preview_scripts: list[str | Path] = []
-        """Paths of JavaScript or TypeScript files in this attribute will be loaded by
-        Rhombus Preview and patched into Deepslate.
-
-        This allows plugins to add functionality to the webapp, like registering a custom
-        decoding register or providing visualization patches for the preview.
-        """
+        "Set of `BeetFile` representing datapack files to include when previewing a datapack."  # This was introduced for the CLI, so extensions can be stated
 
         # State
         self._extensions: set["ModExtension"] = set()
@@ -203,11 +196,11 @@ class RhombusEnvironment:
                 is_dp = (extension_ns == "datapack")
                 if version is ...:
                     if (known_extension := next((extension for extension in self._extensions if extension.namespace == extension_ns), None)) and known_extension.version is not None:
-                        extension_version = parse_version_specifier(known_extension.version, interpret_as_game_version_convert_to_datapack_version=is_dp)
+                        extension_version = parse_version_specifier(known_extension.version, is_game_version=is_dp)
                     else:
                         raise ValueError(f"Cannot use default version for extension '{extension_ns}'. No ModExtension was provided")
                 else:
-                    extension_version = parse_version_specifier(version, interpret_as_game_version_convert_to_datapack_version=is_dp)
+                    extension_version = parse_version_specifier(version, is_game_version=is_dp)
                 
             elif isinstance(extension_target, ModExtension):
                 extension_obj = extension_target
@@ -217,7 +210,7 @@ class RhombusEnvironment:
                 if ver is None:
                     extension_version = None
                 else:
-                    extension_version = parse_version_specifier(ver, interpret_as_game_version_convert_to_datapack_version=is_dp)
+                    extension_version = parse_version_specifier(ver, is_game_version=is_dp)
                 
             else:
                 raise ValueError(
@@ -240,8 +233,6 @@ class RhombusEnvironment:
         version: DatapackVersion | VersionString | VersionTuple | EllipsisType,
         namespace: str = "datapack",
     ) -> bool | None:
-        """Prüft, ob die Version der Umgebung den Anforderungen entspricht.
-        Gibt None zurück, wenn die Version der Umgebung unbekannt ist."""
         if version is ...:
             return False
             
@@ -250,7 +241,7 @@ class RhombusEnvironment:
         else:
             req_tuple = parse_version_specifier(
                 version,
-                interpret_as_game_version_convert_to_datapack_version=(namespace == "datapack"),
+                is_game_version=(namespace == "datapack"),
             )
         
         current_v = self.versions.get(namespace)
@@ -295,10 +286,6 @@ class ModExtension:
     __extension__ = ModExtension(
         namespace="lithostitched",
         version=(1, 20),
-        preview_scripts=[
-            ModExtension.resource("rhombus.support.lithostitched", "fastnoise-lite.ts"),
-            ModExtension.resource("rhombus.support.lithostitched", "deepslate.ts"),
-        ],
         preview_beet_file_extensions={LithostitchedFastNoiseConfig},
         density_functions={
             cls.id: cls
@@ -315,9 +302,6 @@ class ModExtension:
         version (DatapackVersion | VersionString | VersionTuple | None): The default version to set in the environment when the extension is loaded.
         density_functions (dict[str, DensityFunction]): Mapping of additional density function types
             (their identifiers) as the keys. This is mainly used for deserializing density function from JSON dictionaries.
-        preview_scripts (list[str | Path]): Paths of JavaScript or TypeScript files that will be provided
-            by the Rhombus Preview service, such that they are available in the previewing frontend.
-            It is recommended to provide these paths with the `ModExtension.resource()` method.
         preview_beet_file_extensions (set[BeetFile]): Beet file classes for datapack file types to include in the
             Rhombus Preview. 
         on_apply (Optional[Callable[[RhombusEnvironment], Any]]): Custom function that is called, when the extension is loaded.
@@ -326,7 +310,6 @@ class ModExtension:
     namespace: str
     version: VersionTuple | None = None
     density_functions: dict[str, type["DensityFunction"]] | list[type["DensityFunction"]] = field(default_factory=dict)
-    preview_scripts: list[str | Path] = field(default_factory=list)
     preview_beet_file_extensions: set[type["BeetFile"]] = field(default_factory=set)
     on_apply: Optional[Callable[["RhombusEnvironment"], Any]] = None
 
@@ -359,7 +342,6 @@ class ModExtension:
                     if fid:
                         env.density_function_type_deserialization_register[fid] = cls
                         
-        env.preview_scripts.extend(self.preview_scripts)
         env.preview_beet_file_extensions.update(self.preview_beet_file_extensions)
 
 

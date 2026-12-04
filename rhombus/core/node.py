@@ -67,6 +67,8 @@ def field[Node, Value](
     validate: Callable[[Value], bool] | Callable[[Value, Node], bool] | None = None,
     **dataclass_field_kwargs
 ) -> dataclasses.Field:
+    """Declares a field of a `DatapackNode`.
+    """
     meta = FieldMeta(added_with=added_with, removed_with=removed_with, legacy_keys=legacy_keys, legacy_types=legacy_types, legacy_values=legacy_values, validate=validate)
     metadata = dataclass_field_kwargs.get("metadata", {})
     metadata["rhombus_meta"] = meta
@@ -101,34 +103,35 @@ class NodeDataclassTransformer(type):
             parsed_versions = []
             for v in versions_kwarg:
                 if v is not ... and v is not None:
-                    parsed_versions.append(parse_version_specifier(v, interpret_as_game_version_convert_to_datapack_version=is_dp))
+                    parsed_versions.append(parse_version_specifier(v, is_game_version=is_dp))
                 else:
                     parsed_versions.append(...)
-            ns["__rhombus_versions__"] = tuple(parsed_versions)        
+            ns["__rhombus_versions__"] = tuple(parsed_versions)
+            
         for field_name, field_obj in ns.items():
             if isinstance(field_obj, dataclasses.Field) and "rhombus_meta" in field_obj.metadata:
                 meta: FieldMeta = field_obj.metadata["rhombus_meta"]
                 meta.dependency_namespace = default_ns
                 if meta.added_with is not ... and meta.added_with is not None:
-                    meta.added_with = parse_version_specifier(meta.added_with, interpret_as_game_version_convert_to_datapack_version=is_dp)
+                    meta.added_with = parse_version_specifier(meta.added_with, is_game_version=is_dp)
                 if meta.removed_with is not ... and meta.removed_with is not None:
-                    meta.removed_with = parse_version_specifier(meta.removed_with, interpret_as_game_version_convert_to_datapack_version=is_dp)
+                    meta.removed_with = parse_version_specifier(meta.removed_with, is_game_version=is_dp)
                 
                 new_legacy_keys = {}
                 for k, v in meta.legacy_keys.items():
-                    k_norm = parse_version_specifier(k, interpret_as_game_version_convert_to_datapack_version=is_dp) if k is not ... else k
+                    k_norm = parse_version_specifier(k, is_game_version=is_dp) if k is not ... else k
                     new_legacy_keys[k_norm] = v
                 meta.legacy_keys = new_legacy_keys
 
                 new_legacy_types = {}
                 for k, v in meta.legacy_types.items():
-                    k_norm = parse_version_specifier(k, interpret_as_game_version_convert_to_datapack_version=is_dp) if k is not ... else k
+                    k_norm = parse_version_specifier(k, is_game_version=is_dp) if k is not ... else k
                     new_legacy_types[k_norm] = v
                 meta.legacy_types = new_legacy_types
                 
                 new_legacy_values = {}
                 for k, v in meta.legacy_values.items():
-                    k_norm = parse_version_specifier(k, interpret_as_game_version_convert_to_datapack_version=is_dp) if k is not ... else k
+                    k_norm = parse_version_specifier(k, is_game_version=is_dp) if k is not ... else k
                     new_legacy_values[k_norm] = v
                 meta.legacy_values = new_legacy_values
 
@@ -261,10 +264,10 @@ class NodeDataclassTransformer(type):
 
 
 class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
-    """The **`DatapackNode`** class defines the common behaviour for all nodes
+    """Base class that defines common behaviour for all datapack nodes
     in the abstract syntax tree of datapack data.
 
-    [Rhombus Documentation Reference](https://annhilati.github.io/rhombus/devs/abstraction/)
+    Fields can be declared just like in regular dataclasses.
     """
 
     __dataclass_fields__:      ClassVar[dict[str, dataclasses.Field]]
@@ -337,9 +340,8 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
 
     @property
     def inscribed_toplevel_nodes(self) -> set["DatapackNode"]:
-        """All nodes defined inside the abstract syntax tree of this node, that will
-        require a separate file when compiling. This will include this node itself,
-        if it always requires a separate file.
+        """All nodes defined inside the abstract syntax tree of this node, that
+        require a separate file when compiling. This will never include this node itself.
         """
 
         def _collect_inscribed_toplevel_nodes(value: Any) -> set["DatapackNode"]:
@@ -360,17 +362,15 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
             nodes |= _collect_inscribed_toplevel_nodes(value)
         return nodes
 
-    # IDEA: Should this be a field instead that gets automatically set on initialization?
+
     @cached_property
     def identifier(self) -> str:
-        """The namespaced resource identifier of this node. This can be a fixed
-        string or one generated from the nodes data.
-        """
+        """Resource identifier of this node."""
         from rhombus import engine
         return engine.generate_identifier(self.serialize_toplevel())
 
     def serialize_toplevel(self) -> JSONDict:
-        """Serializes the node's data into a JSON dictionary using versioned `FieldMeta` rules."""
+        """Serializes the node's data into a JSON dictionary."""
         from rhombus.runtime import rho
 
         active_env = rho
@@ -399,20 +399,19 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
 
         return result
 
-    def serialize_inline(self):
-        """Serializes the nodes data into the target format (usually a JSON
-        dictionary), like it would be used within a nested file structure.
+    def serialize_inline(self) -> JSONValue:
+        """Serializes the node's data into JSON.
 
-        For most node types, this will be the same as `~.serialize_toplevel()`,
-        but for nodes, that cannot be defined inline a reference is returned.
-        Any default values for latter nodes are lost. To retrieve the data
-        associated with the reference, use `~.inscribed_toplevel_nodes`.
+        **NOTE:** For most node types, this will be the same as `~.serialize_toplevel()`,
+        but for nodes, that cannot be defined inline, a string reference is returned.
+        In that case, the actual data is not included. To retrieve the data,
+        use `~.inscribed_toplevel_nodes`.
         """
         return self.serialize_toplevel()
 
     @classmethod
     def deserialize_toplevel(cls, data: JSONDict) -> Self:
-        """Creates an instance of this node class from a JSON dictionary using versioned `FieldMeta` rules."""
+        """Creates an instance of this node class from a JSON dictionary."""
         from rhombus.runtime import rho
 
         fields = annotated_fields(cls)
@@ -452,9 +451,7 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
 
     @classmethod
     def deserialize_inline(cls, data: JSONValue):
-        """Creates an instance of this node class from data (usually a JSON
-        dictionary) like it would be found within a nested file structure.
-        """
+        """Creates an instance of this node class from a JSON dictionary."""
         return cls.deserialize_toplevel(data)
 
 
@@ -484,7 +481,7 @@ def get_known_datapack_types() -> dict[str, Any]:
 # ======// Traversing //=========================================================================//
 
 def walk(node: DatapackNode | Any) -> Iterator[DatapackNode]:
-    """Yields all RhombusASTNodes in the tree recursively (top-down)."""
+    """Yields all DatapackNode in the tree recursively (top-down)."""
 
     if isinstance(node, DatapackNode):
         yield node
@@ -500,7 +497,7 @@ def walk(node: DatapackNode | Any) -> Iterator[DatapackNode]:
 
 
 def transform[T](node: DatapackNode | T, func: Callable[[DatapackNode], DatapackNode]) -> DatapackNode | T:
-    """Traverses the AST and applies the given function to each RhombusASTNode.
+    """Traverses a DatapackNode's AST and applies a given function to each node.
     This creates a new tree if any child node is modified, while preserving nodes that are unchanged.
     """
     if isinstance(node, DatapackNode):
@@ -547,20 +544,24 @@ def transform[T](node: DatapackNode | T, func: Callable[[DatapackNode], Datapack
 # ======// Serialization //======================================================================//
 
 def serialize_any_toplevel[T](o: T) -> JSONValue:
-    """Main serialization function for top-level values."""
+    """Serializes an object to a JSON value while using
+    DatapackNode's top-level serialization procedure.
+    """
 
     if isinstance(o, DatapackNode):
         return o.serialize_toplevel()
 
     # Correct me if I'm wrong but there aren't any other valid cases?
     raise NotImplementedError(
-        "serialize_any_toplevel() was called with a value of a type that is not 'RhombusASTNode' "
+        "serialize_any_toplevel() was called with a value of a type that is not 'DatapackNode' "
         "This is unexpected and unknown how to handle."
     )
 
 
 def serialize_any_inline[T](o: T) -> JSONValue:
-    """Main serialization function for nested/inline values."""
+    """Serializes an object to a JSON value while using
+    DatapackNode's inline serialization procedure.
+    """
 
     if isinstance(o, DatapackNode):
         return o.serialize_inline()
@@ -575,12 +576,16 @@ def serialize_any_inline[T](o: T) -> JSONValue:
 
 
 def deserialize_any_toplevel[T](v: Any, t: type[T]) -> T:
-    """Main deserialization function for top-level values."""
+    """Deserializes a value (like a JSON dictionary) as a specific type
+    while using DatapackNode's top-level deserialization procedure.
+    """
     return _deserialize_any(v, t, top_level=True)
 
 
 def deserialize_any_inline[T](v: Any, t: type[T]) -> T:
-    """Main deserialization function for nested/inline values."""
+    """Deserializes a value (like a JSON dictionary) as a specific type
+    while using DatapackNode's inline deserialization procedure.
+    """
     return _deserialize_any(v, t, top_level=False)
 
 

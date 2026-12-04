@@ -37,8 +37,7 @@ class Condition:
     _truthy_eval_fallback: Callable[[], bool] | None = None # We use this to allow both AST comparison and Condition construction with the Density class
 
     def __bool__(self) -> bool:
-        fallback = self._truthy_eval_fallback
-        if fallback is not None:
+        if (fallback := self._truthy_eval_fallback) is not None:
             return fallback()
         raise TypeError(
             "A Condition cannot be evaluated as a boolean directly outside of a Density-dependent if-statement context. "
@@ -89,7 +88,7 @@ class Condition:
         self, when_true: DensityFunction, when_false: DensityFunction
     ) -> DensityFunction:
         raise NotImplementedError(
-            "No compilation procedure for generic Condition defined. This is a bug"
+            "No compilation procedure for generic Condition defined. This is a bug."
         )
 
 

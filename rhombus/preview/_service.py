@@ -135,9 +135,6 @@ class RhombusPreviewService:
         self.app.add_api_route("/data", self.get_data, methods=["GET"])
         self.app.add_api_route("/events", self.get_events, methods=["GET"])
         self.app.add_api_route("/addons/scripts", self.get_scripts, methods=["GET"])
-        self.app.add_api_route(
-            "/addons/scripts/{index}", self.get_script_file, methods=["GET"]
-        )
 
         dist_dir = files("rhombus.preview").joinpath("dist")
         self.app.mount("/", StaticFiles(directory=dist_dir, html=True), name="frontend")
@@ -317,24 +314,6 @@ class RhombusPreviewService:
                 "X-Accel-Buffering": "no",
             },
         )
-
-    def get_scripts(self):
-
-        return [
-            {"name": Path(p).name, "url": f"/addons/scripts/{i}"}
-            for i, p in enumerate(rho.preview_scripts)
-        ]
-
-    def get_script_file(self, index: int):
-
-        try:
-            p = Path(rho.preview_scripts[index])
-            if not p.is_file():
-                return fastapi.responses.Response(status_code=404)
-            mtype = "text/typescript" if p.suffix == ".ts" else "application/javascript"
-            return fastapi.responses.FileResponse(p, media_type=mtype)
-        except IndexError:
-            return fastapi.responses.Response(status_code=404)
 
 
 def serve(

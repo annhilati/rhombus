@@ -47,47 +47,31 @@ class Density(RhombusObject):
     AST: RhombusASTNode[DensityFunction]
     "The abstract syntax tree of macros of the density."
 
-    # remove overloads to reduce clutter?
-    @overload
-    def __init__(self, reference: str): ...
-    @overload
-    def __init__(self, constant: int | float): ...
-    @overload
-    def __init__(self, d: Density): ...
-    @overload
-    def __init__(self, ast: RhombusASTNode[DensityFunction] | DensityFunction): ...
-    @overload
-    def __init__(self, arg: AnyDensity): ...
-    def __init__(self, *args: AnyDensity, **kwargs):
-        if len(args) == len(kwargs.values()) == 0:
-            raise TypeError("Density() takes exactly one argument (0 given)")
-        arg = (list(args) + list(kwargs.values()))[0]
 
-        if isinstance(arg, Density):
-            self.AST = arg.AST
+    def __init__(self, v: AnyDensity):
 
-        elif isinstance(arg, RhombusASTNode):
-            self.AST = arg
+        if isinstance(v, Density):
+            self.AST = v.AST
 
-        elif isinstance(arg, DensityFunction):
-            self.AST = RhombusASTNode.value(arg)
+        elif isinstance(v, RhombusASTNode):
+            self.AST = v
 
-        elif isinstance(arg, (int, float)):
-            self.AST = RhombusASTNode.value(constant(float(arg)))
+        elif isinstance(v, DensityFunction):
+            self.AST = RhombusASTNode.value(v)
+
+        elif isinstance(v, (int, float)):
+            self.AST = RhombusASTNode.value(constant(float(v)))
     
-        elif isinstance(arg, str):
-            if ":" not in arg:
-                arg = "minecraft:" + arg
-            definition = None
-            if rho.fetch_reference_definition_from_context and rho.datapack is not None:
-                definition = rho.datapack[beet_worldgen.WorldgenDensityFunction].get(arg)
-            self.AST = RhombusASTNode.value(
-                Reference(arg, definition=DensityFunction.deserialize_toplevel(definition.data) if definition is not None else None)
-            )
+        elif isinstance(v, str):
+            if ":" not in v:
+                v = "minecraft:" + v
+
+            self.AST = RhombusASTNode.value(Reference.deserialize_inline(v))
+            # Reference deserialization automatically resolves the reference if possible
     
         else:
             raise ValueError(
-                f"Cannot resolve object of type {type(arg).__name__} to a density function"
+                f"Cannot resolve object of type {type(v).__name__} to a density function"
             )
 
     def __repr__(self) -> str:
@@ -151,14 +135,19 @@ class Density(RhombusObject):
 
 
     @classmethod
-    @datapack_handler # TODO: Remove dp parameter, get reference resolving clear in the environment
-    def from_dict(cls, dict: JSONDict, dp: beet.DataPack = FROM_CONTEXT) -> Density:
+    def from_dict(cls, dict: JSONDict) -> Density:
         """Creates a `Density` object from a density function definition dictionary."""
-        @datapack_handler
-        def _deserialize(dp: beet.DataPack):
+        active_dp = rho.datapack
+
+        @datapack_handler # TODO: This workaround is stupid
+        def _deserialize(dp: beet.DataPack | None):
             return DensityFunction.deserialize_toplevel(dict)
 
-        return Density(RhombusASTNode.defer(lambda: _deserialize(dp=dp)))
+        return Density(
+            RhombusASTNode.defer(
+                lambda: _deserialize(dp=active_dp if active_dp is not None else rho.datapack)
+            )
+        )
 
 
     @classmethod
@@ -181,33 +170,38 @@ class Density(RhombusObject):
         if file is None:
             return None
 
-        return Density.from_dict(file.data, dp=dp)
+        return Density.from_dict(file.data)
 
+
+    # This is basically just a helper for autocompletion
+    type NoiseRouter = Literal[
+        "barrier",
+        "continents",
+        "depth",
+        "erosion",
+        "final_density",
+        "fluid_level_floodedness",
+        "fluid_level_spread",
+        "lava",
+        "initial_density_without_jaggedness",
+        "preliminary_surface_level",
+        "chunk_surface_level",
+        "ridges",
+        "temperature",
+        "vegetation",
+        "vein_gap",
+        "vein_ridged",
+        "vein_toggle",
+    ]
 
     @classmethod
     @datapack_handler
-    def from_datapack_noise_router(
+    def from_datapack_noise_settings(
         cls,
         dp: beet.DataPack,
         noise_settings: str,
-        noise_router: str
-        | Literal[
-            "barrier",
-            "continents",
-            "depth",
-            "erosion",
-            "final_density",
-            "fluid_level_floodedness",
-            "fluid_level_spread",
-            "lava",
-            "preliminary_surface_level",
-            "ridges",
-            "temperature",
-            "vegetation",
-            "vein_gap",
-            "vein_ridged",
-            "vein_toggle",
-        ],
+        object: Literal["noise_router", "aquifers"],
+        key: str | NoiseRouter
     ) -> Density | None:
         """Creates a `Density` object from a noise router entry from noise settings in a Beet datapack.
         
@@ -231,22 +225,18 @@ class Density(RhombusObject):
 
         if (
             file is None
-            or file.data.get("noise_router") is None
-            or file.data.get("noise_router").get(noise_router) is None
+            or file.data.get(object) is None
+            or file.data.get(object).get(key) is None
         ):
             return None
 
-        return Density.from_dict(file.data["noise_router"][noise_router])
+        return Density.from_dict(file.data[object][key])
 
 
     # ======// Processing //=====================================================================//
 
     def build(self) -> DensityFunction:
-        """Builds a `DensityFunction` data model from the `Density` object.
-        
-        Lazy macros will be resolved. Thus the result depends on the datapack
-        and mod versions **currently** present in the environment.
-        """
+        """Builds a `DensityFunction` data model from the `Density` object."""
         return self.AST.build()
 
 
@@ -376,7 +366,7 @@ class Density(RhombusObject):
                 return self.AST != other.AST
             return True
             
-        cond._truthy_eval_fallback = _fallback
+        object.__setattr__(cond, "_truthy_eval_fallback", _fallback)
         return cond
 
     def __gt__(self, other):

@@ -15,7 +15,6 @@ from rhombus.core.models.density_function import DensityFunction as _DensityFunc
 __extension__ = _ModExtension(
     namespace="ikblibrary",
     version=(1, 0, 0),
-    preview_scripts=[],
     density_functions={
         cls.id: cls
         for name, cls in types.__dict__.items()
