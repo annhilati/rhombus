@@ -2,20 +2,19 @@ from __future__ import annotations
 
 __all__ = ["DatapackVersion", "VersionTuple", "RhombusEnvironment", "ModExtension", "get_module_extension_namespace", "parse_version_specifier"]
 
-from typing import Callable, Any, Optional, Protocol, overload, TYPE_CHECKING
-from types import ModuleType, EllipsisType
-from pathlib import Path
-from dataclasses import dataclass, field
-from importlib.resources import files
+from typing import TYPE_CHECKING, Callable, Any, Optional, Protocol, overload
+import types
+import importlib.resources
+import dataclasses
 import threading
 import sys
 
 import beet
 
-from rhombus.core.utils import get_Minecraft_datapack_version
+from rhombus.core.utils import BeetFile, get_Minecraft_datapack_version
 
 if TYPE_CHECKING:
-    from rhombus.core import DensityFunction, BeetFile
+    from rhombus.core.models.density_function import DensityFunction
 
 
 # ======// Versioning //==========================================================================//
@@ -171,7 +170,7 @@ class RhombusEnvironment:
         elif datapack_arg is not None:
             self.datapack_version = datapack_arg
 
-    def require(self, extensions: dict[ModExtensionModule | "ModExtension" | str, VersionString | EllipsisType]) -> None:
+    def require(self, extensions: dict[ModExtensionModule | "ModExtension" | str, VersionString | types.EllipsisType]) -> None:
         """Loads extensions for Rhombus and calls their individual registration procedures.
 
         Extension registration typically includes adding custom density function types to the
@@ -183,7 +182,7 @@ class RhombusEnvironment:
             extension_ns: str | None
             extension_version: VersionTuple | None
             
-            if isinstance(extension_target, ModuleType):
+            if isinstance(extension_target, types.ModuleType):
                 if not hasattr(extension_target, "__extension__"):
                     raise ValueError(
                         f"Module {extension_target.__name__} does not contain an '__extension__' attribute."
@@ -230,7 +229,7 @@ class RhombusEnvironment:
 
     def _check_version(
         self,
-        version: DatapackVersion | VersionString | VersionTuple | EllipsisType,
+        version: DatapackVersion | VersionString | VersionTuple | types.EllipsisType,
         namespace: str = "datapack",
     ) -> bool | None:
         if version is ...:
@@ -262,7 +261,7 @@ class ModExtensionModule(Protocol):
     __extension__: ModExtension
 
 
-@dataclass
+@dataclasses.dataclass
 class ModExtension:
     """The **`ModExtension`** class declares an extension for the Rhombus runtime
     environment.
@@ -309,8 +308,8 @@ class ModExtension:
 
     namespace: str
     version: VersionTuple | None = None
-    density_functions: dict[str, type["DensityFunction"]] | list[type["DensityFunction"]] = field(default_factory=dict)
-    preview_beet_file_extensions: set[type["BeetFile"]] = field(default_factory=set)
+    density_functions: dict[str, type["DensityFunction"]] | list[type["DensityFunction"]] = dataclasses.field(default_factory=dict)
+    preview_beet_file_extensions: set[type["BeetFile"]] = dataclasses.field(default_factory=set)
     on_apply: Optional[Callable[["RhombusEnvironment"], Any]] = None
 
     def __hash__(self):
@@ -351,4 +350,4 @@ class ModExtension:
         
         This is just a helper implementing `importlib.resources.files(module_path).joinpath(file_name)`.
         """
-        return files(module_path).joinpath(file_name)
+        return importlib.resources.files(module_path).joinpath(file_name)

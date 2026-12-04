@@ -25,7 +25,7 @@ from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus.std import math
 
-from ._implementations import unicoords
+from rhombus.std._implementations import unicoords
 
 _coord_limit = 30 * 10**6
 _gradient_value_limit = vt.literal_number_limit

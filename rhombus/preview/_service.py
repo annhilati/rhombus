@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Literal, Iterable
-from importlib.resources import files
-from contextlib import asynccontextmanager
+import importlib.resources
+import contextlib
 import contextvars
 import threading
 import time
@@ -26,10 +26,9 @@ import asyncio
 import beet
 import beet.contrib.worldgen as beet_worldgen
 
-from rhombus.core import BeetFile, DatapackNode
+from rhombus.core.models import DatapackNode
+from rhombus.core.utils import BeetFile
 from rhombus.std.builtin import RhombusObject, Density
-
-from rhombus.runtime import rho
 
 
 def _get_relaunch_cmd():
@@ -113,7 +112,7 @@ class RhombusPreviewService:
 
         self.observer: BaseObserver | None = None
 
-        @asynccontextmanager
+        @contextlib.asynccontextmanager
         async def lifespan(app: fastapi.FastAPI):
             self.startup()
             yield
@@ -136,7 +135,7 @@ class RhombusPreviewService:
         self.app.add_api_route("/events", self.get_events, methods=["GET"])
         self.app.add_api_route("/addons/scripts", self.get_scripts, methods=["GET"])
 
-        dist_dir = files("rhombus.preview").joinpath("dist")
+        dist_dir = importlib.resources.files("rhombus.preview").joinpath("dist")
         self.app.mount("/", StaticFiles(directory=dist_dir, html=True), name="frontend")
 
     def rebuild_all(self) -> dict[str, Any]:

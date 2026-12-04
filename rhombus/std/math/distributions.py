@@ -5,12 +5,11 @@ __all__ = [
     "normalPDF",
 ]
 
-import math as py_math
+import math as pymath
 from math import sqrt, pi
 
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro
-from rhombus.std.math import splines
 from rhombus.std import math
 
 
@@ -18,7 +17,7 @@ from rhombus.std import math
 def erf(argument: AnyDensity) -> Density:
     """Calculates the value of the input on the Gaussian error function."""
     return math.spline(
-        argument, splines.sample_spline_points(py_math.erf, (-2.5, 2.5), 5)
+        argument, math.splines.sample_spline_points(pymath.erf, (-2.5, 2.5), 5)
     )
 
 
@@ -40,7 +39,7 @@ def logistic(
     ---
     [Wikipedia](https://en.wikipedia.org/wiki/Logistic_function)
     """
-    func = lambda x: capacity / (1 + py_math.exp(-growth_rate * (x - center)))
+    func = lambda x: capacity / (1 + pymath.exp(-growth_rate * (x - center)))
     product = capacity * growth_rate
 
     if capacity <= 0 or growth_rate <= 0 or product <= 0.04:
@@ -54,14 +53,14 @@ def logistic(
         z_plus = (product - 0.02 + root) / 0.02
         z_minus = (product - 0.02 - root) / 0.02
 
-        x_left = center - py_math.log(z_plus) / growth_rate
-        x_right = center - py_math.log(z_minus) / growth_rate
+        x_left = center - pymath.log(z_plus) / growth_rate
+        x_right = center - pymath.log(z_minus) / growth_rate
 
         domain = (x_left, x_right)
 
     return math.spline(
         argument,
-        splines.sample_spline_points(func, domain, 7)
+        math.splines.sample_spline_points(func, domain, 7)
     )
 
 
@@ -79,12 +78,12 @@ def normalPDF(
     [Wikipedia](https://en.wikipedia.org/wiki/Normal_distribution)
     """
     func = lambda x: (
-        1 / (standard_deviation * py_math.sqrt(2 * py_math.pi))
-        * py_math.exp(-0.5 * ((x - mean) / standard_deviation) ** 2)
+        1 / (standard_deviation * pymath.sqrt(2 * pymath.pi))
+        * pymath.exp(-0.5 * ((x - mean) / standard_deviation) ** 2)
     )
     return math.spline(
         argument,
-        splines.sample_spline_points(
+        math.splines.sample_spline_points(
             func, (mean - 3.5 * standard_deviation, mean + 3.5 * standard_deviation), 13
         ),
     )
@@ -104,11 +103,11 @@ def normalCDF(
     [Wikipedia](https://en.wikipedia.org/wiki/Normal_distribution)
     """
     func = lambda x: (
-        0.5 * (1 + py_math.erf((x - mean) / (standard_deviation * py_math.sqrt(2))))
+        0.5 * (1 + pymath.erf((x - mean) / (standard_deviation * pymath.sqrt(2))))
     )
     return math.spline(
         argument,
-        splines.sample_spline_points(
+        math.splines.sample_spline_points(
             func, (mean - 3.5 * standard_deviation, mean + 3.5 * standard_deviation), 13
         ),
     )

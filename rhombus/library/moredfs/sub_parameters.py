@@ -1,11 +1,11 @@
 from typing import Literal
 
-from rhombus.core import (
+from rhombus.core.models import (
     CodecStruct,
     DensityFunction,
-    JSONDict,
     field
 )
+from rhombus.core.utils import JSONDict
 from rhombus.std.builtin.density import Density, AnyDensity
 
 

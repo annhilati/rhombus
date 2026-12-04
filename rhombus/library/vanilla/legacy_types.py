@@ -1,13 +1,12 @@
-from __future__ import annotations
 from typing import ClassVar, Literal
 
-from rhombus.core import (
+from rhombus.core.models import (
     DensityFunction,
     MappedDensityFunction,
     SimpleDensityFunction,
     field
 )
-from rhombus.library.vanilla import types as vt
+from rhombus.library.vanilla.types import NoiseDefinition
 
 
 class cache_2d(MappedDensityFunction, versions=(9, 118)):
@@ -34,7 +33,7 @@ class interpolated(MappedDensityFunction, versions=(9, 125)):
 
 class shifted_noise(DensityFunction, versions=(9, 118)):
     id: ClassVar[str] = "minecraft:shifted_noise"
-    noise: vt.NoiseDefinition
+    noise: NoiseDefinition
     xz_scale: float
     y_scale: float
     shift_x: DensityFunction
@@ -59,7 +58,7 @@ class terrain_shaper_spline(DensityFunction, versions=(9, 10)):
 class weird_scaled_sampler(DensityFunction, versions=(9, 104)):
     id: ClassVar[str] = "minecraft:weird_scaled_sampler"
     input: DensityFunction
-    noise: vt.NoiseDefinition
+    noise: NoiseDefinition
     rarity_value_mapper: Literal["type_1", "type_2"]
 
 

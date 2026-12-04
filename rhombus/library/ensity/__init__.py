@@ -5,7 +5,7 @@ These functions facilitate the separation and shaping of distinct regions,
 such as isolating the main central island from the surrounding outer islands.
 """
 
-from .functions import floating_islands, lonely_island
+from .functions import *
 from . import types
 
 from rhombus.core.environment import ModExtension as _ModExtension

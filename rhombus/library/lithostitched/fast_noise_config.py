@@ -1,3 +1,6 @@
+__all__ = ["LithostitchedFastNoiseConfig", "FastNoiseConfig"]
+
+
 from typing import ClassVar, Literal, Optional
 
 from beet.library.base import JsonFile, NamespaceFileScope

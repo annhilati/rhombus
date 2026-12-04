@@ -1,4 +1,4 @@
-"""Macro module for general mathematical functions and constants."""
+"""Module for general mathematical functions and constants."""
 
 __all__ = [
     "Infinity",
@@ -44,7 +44,7 @@ import builtins as py_builtins
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus.std import caching
-import rhombus.library.vanilla.types as vt
+from rhombus.library.vanilla import types as vt
 
 
 # ======// Constants //==========================================================================//

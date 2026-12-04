@@ -16,16 +16,15 @@ __all__ = [
 ]
 
 from typing import Literal, ClassVar
+import math as pymath
 import uuid
-import math as py_math
 
 from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus.std.builtin.rhombus_object import DatapackResourceConfig
 from rhombus.std import caching, math, conditional
-from rhombus import engine
-from rhombus.runtime import rho
+from rhombus import engine, runtime
 
 
 class Noise(DatapackResourceConfig):
@@ -73,7 +72,7 @@ class Noise(DatapackResourceConfig):
 
 
     def build(self) -> vt.NoiseDefinition:
-        if rho.datapack_version is not None and rho.datapack_version < 113:
+        if runtime.rho.datapack_version is not None and runtime.rho.datapack_version < 113:
             return vt.NoiseDefinition(base_octave=self.base_octave, amplitude_modifiers=self.amplitudes) 
 
         return vt.NoiseDefinition(
@@ -298,12 +297,12 @@ def random(a: AnyDensity = 0, b: AnyDensity = 1, *, uniform: bool = True, key: s
     # We sample a noise whose values differ significantly for each block without following a pattern
     n = noise(Noise(0, [1], base_amplitude=1, normalize=True).named(key), xz_scale=1, y_scale=1)
     
-    sqrt2 = py_math.sqrt(2)
+    sqrt2 = pymath.sqrt(2)
     
     if uniform:
         # The noise's values are distributed normally with a standard deviation of 1/3.
         # We perform Inverse Transform Sampling to redistribute the random values uniformly.
-        return a + (b - a) * (1/2 + (math.distributions.erf(3/sqrt2 * n)) / (2 * py_math.erf(3/sqrt2)))
+        return a + (b - a) * (1/2 + (math.distributions.erf(3/sqrt2 * n)) / (2 * pymath.erf(3/sqrt2)))
     return a + (b - a) * (0.5 * n + 0.5)
 
 
@@ -375,8 +374,8 @@ def cellular_noise(
         )
 
     # Lossless upscale cell size: any divisor of both d and 16 never crosses a grid or chunk boundary
-    cell_xz = py_math.gcd(scale, 16)
-    cell_y = 64 if dim == "xz" else py_math.gcd(scale, 16)
+    cell_xz = pymath.gcd(scale, 16)
+    cell_y = 64 if dim == "xz" else pymath.gcd(scale, 16)
 
     # Cached coordinates (~30 reuses per block)
     coords_cached = math.linalg.DensityVector(

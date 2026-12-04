@@ -1,7 +1,7 @@
 from pathlib import Path
-from types import ModuleType
-from importlib import import_module
-from importlib.util import spec_from_file_location, module_from_spec
+import types
+import importlib
+import importlib.util
 import sys
 
 import typer
@@ -23,7 +23,7 @@ def resolve_object_path(path: str) -> object:
     for i in range(len(parts), 0, -1):
         try:
             module_name = ".".join(parts[:i])
-            obj = import_module(module_name)
+            obj = importlib.import_module(module_name)
 
             for attr in parts[i:]:
                 obj = getattr(obj, attr)
@@ -37,16 +37,16 @@ def resolve_object_path(path: str) -> object:
     raise ImportError(f"Could not resolve object path '{path}'")
 
 
-def resolve_path_to_module(p: Path) -> ModuleType | None:
+def resolve_path_to_module(p: Path) -> types.ModuleType | None:
 
     if not p.is_file() or p.suffix != ".py":
         return None
 
-    spec = spec_from_file_location(p.stem, p)
+    spec = importlib.util.spec_from_file_location(p.stem, p)
     if spec is None:
         return None
 
-    module = module_from_spec(spec)
+    module = importlib.util.module_from_spec(spec)
     sys.modules[p.stem] = module
 
     assert spec.loader is not None

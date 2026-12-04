@@ -6,8 +6,8 @@ ikbLib is a library mod featuring a family of new voronoi/cellular noise density
 [Wiki](https://github.com/ikkyblob/ikbLib/wiki)
 """
 
-from .functions import *
-from . import types
+from rhombus.library.ikbLib.functions import *
+from rhombus.library.ikbLib import types
 
 from rhombus.core.environment import ModExtension as _ModExtension
 from rhombus.core.models.density_function import DensityFunction as _DensityFunction

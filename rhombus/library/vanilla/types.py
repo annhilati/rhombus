@@ -1,10 +1,8 @@
-from __future__ import annotations
-
 from typing import ClassVar, Literal, Optional
 
 from beet.contrib.worldgen import WorldgenNoise
 
-from rhombus.core import (
+from rhombus.core.models import (
     DensityFunction,
     SimpleDensityFunction,
     MappedDensityFunction,
@@ -13,17 +11,18 @@ from rhombus.core import (
     constant,
     DatapackResource,
     CodecStruct,
-    JSONDict,
-    BeetFile,
     field,
 )
+from rhombus.core.utils import JSONDict, BeetFile
+from rhombus import runtime
+
+
 literal_number_limit: float = 1000000.0
 """The maximum literal value allowed as a density function shorthand and
 in the value field of the `minecraft:constant` density function type.
 """
 # This corresponds to net.minecraft.world.level.levelgen.DensityFunctions.NOISE_VALUE_CODEC
 
-from rhombus.runtime import rho
 
 
 _ = Reference, constant
@@ -70,7 +69,7 @@ class ceil(RoundingDensityFunction, versions=(111, ...)):
 
 class clamp(DensityFunction):
     id: ClassVar[str] = "minecraft:clamp"
-    input: DensityFunction = field(validate=lambda x: not isinstance(x, Reference) if rho.datapack_version < 101.2 else True)
+    input: DensityFunction = field(validate=lambda x: not isinstance(x, Reference) if runtime.rho.datapack_version < 101.2 else True)
     min: float
     max: float
 
@@ -193,7 +192,7 @@ class negate(MappedDensityFunction, versions=(111, ...)):
 class NoiseDefinition(DatapackResource):
     fileclass: ClassVar[type[BeetFile]] = WorldgenNoise
     
-    base_octave: int = field(legacy_keys={113: "firstOctave"}, validate=lambda x: True if rho.datapack_version < 113 or -32 <= x <= 32 else False) # If legacy_random_source in the noise settings is true, it must be an integer between -32 and 0 (inclusive).
+    base_octave: int = field(legacy_keys={113: "firstOctave"}, validate=lambda x: True if runtime.rho.datapack_version < 113 or -32 <= x <= 32 else False) # If legacy_random_source in the noise settings is true, it must be an integer between -32 and 0 (inclusive).
     amplitude_modifiers: Optional[list[float]] = field(legacy_keys={113: "amplitudes"}, legacy_types={113: list[float]})
     base_amplitude: float = field(1.0, added_with=113)
     octave_count: int = field(1, added_with=113) # If legacy_random_source in the noise settings is true, octave_count + base_octave needs to be less than or equal to 1.
@@ -273,7 +272,7 @@ class slice(DensityFunction, versions=(113, ...)):
 
 class SplinePoint(CodecStruct):
     location: float
-    value: DensityFunction | SplineConfig
+    value: "DensityFunction | SplineConfig"
     derivative: float
 
 class SplineConfig(CodecStruct):

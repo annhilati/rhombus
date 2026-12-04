@@ -2,20 +2,15 @@ __all__ = ["DatapackResource"]
 
 
 from typing import ClassVar, Self, Any
-from dataclasses import field
+import dataclasses
 import copy
 
-from rhombus.core.node import (
-    DatapackNode,
-    deserialize_any_inline,
-    serialize_any_inline,
-)
+from rhombus.core.node import DatapackNode
 from rhombus.core.utils import (
-    JSONDict,
     BeetFile,
     annotated_fields,
 )
-from rhombus.runtime import rho
+from rhombus import runtime
 
 
 class DatapackResource(DatapackNode):
@@ -28,7 +23,7 @@ class DatapackResource(DatapackNode):
     """
 
     fileclass: ClassVar[type[BeetFile]]
-    _reference: str | None = field(init=False, default=None)
+    _reference: str | None = dataclasses.field(init=False, default=None)
 
 
     def __eq__(self, other) -> bool:
@@ -104,7 +99,7 @@ class DatapackResource(DatapackNode):
     @classmethod
     def deserialize_inline(cls, data: str) -> Self:
         id = "minecraft:" + data if ":" not in data else data
-        dp = rho.datapack
+        dp = runtime.rho.datapack
         if dp is not None and (file := dp[cls.fileclass].get(id)) is not None:
             return cls.deserialize_toplevel(file.data)
         return cls.refer(id)

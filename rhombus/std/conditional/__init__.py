@@ -19,5 +19,5 @@ out = (
 ```
 """
 
-from .fluent import *
-from .functions import range_choice, interval_select
+from rhombus.std.conditional.fluent import *
+from rhombus.std.conditional.functions import *

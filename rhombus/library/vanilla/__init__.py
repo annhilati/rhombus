@@ -1,5 +1,5 @@
-from . import types
-from . import legacy_types
+from rhombus.library.vanilla import types
+from rhombus.library.vanilla import legacy_types
 
 from rhombus.core.environment import ModExtension as _ModExtension
 from rhombus.core.models.density_function import DensityFunction as _DensityFunction

@@ -2,7 +2,7 @@ import dataclasses
 
 from rhombus.std.builtin import Density, AnyDensity, macro
 
-from .types import voronoi as _voronoi, cached_voronoi, near_sea, pull_cached_voronoi, sample_voronoi_center, voronoi_center, voronoi_dist
+from rhombus.library.ikbLib.types import voronoi as _voronoi, cached_voronoi, near_sea, pull_cached_voronoi, sample_voronoi_center, voronoi_center, voronoi_dist
 
 
 @dataclasses.dataclass

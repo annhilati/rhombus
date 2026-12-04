@@ -4,8 +4,8 @@ Exposes custom density functions and configuration nodes utilized by the Tectoni
 This allows for seamless integration and modification of Tectonic's distinctive terrain features.
 """
 
-from .functions import invert, config_noise, config_constant
-from . import types
+from rhombus.library.tectonic.functions import *
+from rhombus.library.tectonic import types
 
 from rhombus.core.environment import ModExtension as _ModExtension
 from rhombus.core.models.density_function import DensityFunction as _DensityFunction

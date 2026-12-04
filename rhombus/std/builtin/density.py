@@ -1,9 +1,7 @@
-from __future__ import annotations
-
 __all__ = ["Density", "AnyDensity"]
 
-from dataclasses import dataclass
 from typing import Any, Self, Literal, overload
+import dataclasses
 import re
 
 import beet
@@ -13,14 +11,14 @@ from rhombus.core.abstract import RhombusASTNode
 from rhombus.core.models import DensityFunction, constant, Reference
 from rhombus.core.utils import JSONDict
 from rhombus.std.builtin.rhombus_object import RhombusObject
-from rhombus.runtime import datapack_handler, rho, FROM_CONTEXT
+from rhombus import runtime
 
 
 type AnyDensity = Density | RhombusASTNode[DensityFunction] | DensityFunction | float | int | str
 "Type for denoting that any straightforward shorthand for a density function value can be used."
 
 
-@dataclass(frozen=False)
+@dataclasses.dataclass(frozen=False)
 class Density(RhombusObject):
     """The **`Density`** class is the central type that represents a density function.
 
@@ -137,22 +135,22 @@ class Density(RhombusObject):
     @classmethod
     def from_dict(cls, dict: JSONDict) -> Density:
         """Creates a `Density` object from a density function definition dictionary."""
-        active_dp = rho.datapack
+        active_dp = runtime.rho.datapack
 
-        @datapack_handler # TODO: This workaround is stupid
+        @runtime.datapack_handler # TODO: This workaround is stupid
         def _deserialize(dp: beet.DataPack | None):
             return DensityFunction.deserialize_toplevel(dict)
 
         return Density(
             RhombusASTNode.defer(
-                lambda: _deserialize(dp=active_dp if active_dp is not None else rho.datapack)
+                lambda: _deserialize(dp=active_dp if active_dp is not None else runtime.rho.datapack)
             )
         )
 
 
     @classmethod
-    @datapack_handler
-    def from_datapack(cls, dp: beet.DataPack, identifier: str) -> Density | None:
+    @runtime.datapack_handler
+    def from_datapack(cls, dp: beet.DataPack, identifier: str) -> Self | None:
         """Creates a `Density` object from a density function in a Beet datapack.
         
         Parameters:
@@ -195,14 +193,14 @@ class Density(RhombusObject):
     ]
 
     @classmethod
-    @datapack_handler
+    @runtime.datapack_handler
     def from_datapack_noise_settings(
         cls,
         dp: beet.DataPack,
         noise_settings: str,
         object: Literal["noise_router", "aquifers"],
         key: str | NoiseRouter
-    ) -> Density | None:
+    ) -> Self | None:
         """Creates a `Density` object from a noise router entry from noise settings in a Beet datapack.
         
         Parameters:

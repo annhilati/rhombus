@@ -61,10 +61,13 @@ __all__ = [
 import base64
 from typing import Literal
 
-from PIL import Image
-from rhombus.std.builtin.density import Density, AnyDensity; from rhombus.std.builtin.macros import macro
-from . import types
-from .sub_parameters import (
+import PIL.Image
+
+from rhombus.std.builtin.density import Density, AnyDensity
+from rhombus.std.builtin.macros import macro
+
+from rhombus.library.moredfs import types
+from rhombus.library.moredfs.sub_parameters import (
     DistanceMetric,
     RandomSampler,
     ExtraOctaves,
@@ -471,13 +474,13 @@ def gapped_grid_square_spiral(
 
 
 @macro
-def single_channel_image_tessellation(image: str | Image.Image, size: tuple[int, int]):
+def single_channel_image_tessellation(image: str | PIL.Image.Image, size: tuple[int, int]):
     """Tiles a single-channel image across the world.
 
     `image` can be a base64-encoded string or a PIL image. In the latter case,
     it will be reduced to black-and-white before encoding.
     """
-    if isinstance(image, Image.Image):
+    if isinstance(image, PIL.Image.Image):
         import zlib
 
         image = image.convert("L")

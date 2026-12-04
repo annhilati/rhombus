@@ -4,9 +4,10 @@ from typing import Callable
 import dataclasses
 import hashlib
 
-from rhombus.core import DensityFunction, Reference, JSONDict, JSON_hash
+from rhombus.core.models import DensityFunction, Reference
+from rhombus.core.utils import JSONDict, JSON_hash
 from rhombus.library.vanilla import types as vt, legacy_types as lt
-from rhombus.runtime import rho
+from rhombus import runtime
 
 
 IDENTIFIER_PREAMBLE = "rhombus:generated/" # make this an environment variable?
@@ -49,7 +50,7 @@ def generate_identifier(data: JSONDict) -> str:
     
     identifier = hash
     
-    if rho.human_readable_names:
+    if runtime.rho.human_readable_names:
         adj_idx = int.from_bytes(hash_digest[0:4], "little") % len(_ADJECTIVES)
         noun_idx = int.from_bytes(hash_digest[4:8], "little") % len(_NOUNS)
         num = int.from_bytes(hash_digest[8:12], "little") % 10000

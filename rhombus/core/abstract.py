@@ -13,14 +13,13 @@ from rhombus.core.environment import (
 )
 from rhombus.core.models import DatapackNode
 from rhombus.core.utils import make_hashable
-from rhombus.runtime import rho
+from rhombus import runtime
 
 __all__ = [
     "RhombusASTNode",
     "LazyDispatcher",
     "register_implementation",
     "has_implementation_registrations",
-    "RhombusAbstractType",
 ]
 
 
@@ -137,7 +136,7 @@ class RhombusASTNode[T]:
         return f"{name}({', '.join(parts)})"
 
     def build(self) -> T:
-        current_version = rho.datapack_version
+        current_version = runtime.rho.datapack_version
 
         if self._cached_version == current_version and self._cached_node is not None:
             return self._cached_node
@@ -288,7 +287,7 @@ class LazyDispatcher:
 
         def _check(req_tuple: tuple[str, tuple[int, ...]]) -> bool:
             ns, req_v = req_tuple
-            return rho._check_version(req_v, namespace=ns) is True
+            return runtime.rho._check_version(req_v, namespace=ns) is True
 
         valid_impls = []
         for p_since, p_until, impl_func in parsed_impls:
@@ -305,7 +304,7 @@ class LazyDispatcher:
             return _invoke(default_impl)
 
         raise NotImplementedError(
-            f"No implementation found for macro '{self.__name__}' for versions: {rho.versions}."
+            f"No implementation found for macro '{self.__name__}' for versions: {runtime.rho.versions}."
         )
 
 
@@ -329,7 +328,3 @@ def register_implementation(
 
 def has_implementation_registrations() -> bool:
     return len(_implementation_registrations) > 0
-
-
-class RhombusAbstractType[T](Protocol):
-    AST: RhombusASTNode[T]

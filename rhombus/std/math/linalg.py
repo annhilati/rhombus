@@ -19,10 +19,11 @@ __all__ = [
 ]
 
 
-from collections.abc import Iterable
 from typing import Callable, Self, overload
+import collections.abc
 
 from rhombus.std.builtin import Density, AnyDensity
+from rhombus.std import math
 
 
 # ======// Vectors //============================================================================//
@@ -33,11 +34,11 @@ class DensityVector:
     values: tuple[Density, ...]
 
     @overload
-    def __init__(self, i: Iterable[AnyDensity]): ...
+    def __init__(self, i: collections.abc.Iterable[AnyDensity]): ...
     @overload
     def __init__(self, *v: AnyDensity): ...
     def __init__(self, *args): # don't take kwargs
-        if len(args) == 1 and isinstance(args[0], Iterable) and not isinstance(args[0], (str, bytes)):
+        if len(args) == 1 and isinstance(args[0], collections.abc.Iterable) and not isinstance(args[0], (str, bytes)):
             raw_elements = args[0]
         else:
             raw_elements = args
@@ -144,8 +145,7 @@ class DensityVector:
 def dotP(vec1: DensityVector, vec2: DensityVector) -> Density:
     if vec1.dims != vec2.dims:
         raise ValueError(f"Both vectors must have same number of dimensions (not {vec1.dims} and {vec2.dims})")
-    from rhombus.std.math import sum
-    return sum(*(vec1[i] * vec2[i] for i in range(vec1.dims)))
+    return math.sum(*(vec1[i] * vec2[i] for i in range(vec1.dims)))
 
 
 def crossP(vec1: DensityVector, vec2: DensityVector) -> DensityVector:
@@ -159,8 +159,7 @@ def crossP(vec1: DensityVector, vec2: DensityVector) -> DensityVector:
 
 
 def norm(vec: DensityVector) -> Density:
-    from rhombus.std.math import sqrt, sum
-    return sqrt(sum(*[v ** 2 for v in vec.values]))
+    return math.sqrt(math.sum(*[v ** 2 for v in vec.values]))
 
 
 # ======// Matrices //===========================================================================//
@@ -171,11 +170,11 @@ class DensityMatrix:
     rows: tuple[DensityVector, ...]
 
     @overload
-    def __init__(self, rows: Iterable[DensityVector | Iterable[AnyDensity]]): ...
+    def __init__(self, rows: collections.abc.Iterable[DensityVector | collections.abc.Iterable[AnyDensity]]): ...
     @overload
-    def __init__(self, *rows: DensityVector | Iterable[AnyDensity]): ...
+    def __init__(self, *rows: DensityVector | collections.abc.Iterable[AnyDensity]): ...
     def __init__(self, *args):
-        if len(args) == 1 and isinstance(args[0], Iterable) and not isinstance(args[0], (str, bytes, DensityVector)):
+        if len(args) == 1 and isinstance(args[0], collections.abc.Iterable) and not isinstance(args[0], (str, bytes, DensityVector)):
             raw_rows = args[0]
         else:
             raw_rows = args
@@ -300,9 +299,8 @@ def transform(vec: DensityVector, mat: DensityMatrix) -> DensityVector:
         raise ValueError(
             f"Matrix columns ({mat.shape[1]}) must match vector dimensions ({vec.dims})"
         )
-    from rhombus.std.math import sum
     return DensityVector(
-        sum(*(mat[i][j] * vec[j] for j in range(mat.shape[1])))
+        math.sum(*(mat[i][j] * vec[j] for j in range(mat.shape[1])))
         for i in range(mat.shape[0])
     )
 

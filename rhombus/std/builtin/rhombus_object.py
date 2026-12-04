@@ -1,14 +1,16 @@
 __all__ = ["RhombusObject", "DatapackNodeConfig", "DatapackResourceConfig", "field"]
 
 
-from dataclasses import Field, dataclass, field, fields as dataclass_fields
 from typing import Any, Self, ClassVar, Callable, dataclass_transform
+import dataclasses
+from dataclasses import field
 import functools
 
 import beet
 
-from rhombus.core import DatapackNode, DatapackResource, JSONDict, BeetFile, annotated_fields, fields, make_hashable
-from rhombus.runtime import datapack_handler
+from rhombus.core.models import DatapackNode, DatapackResource
+from rhombus.core.utils import JSONDict, BeetFile, annotated_fields, fields, make_hashable
+from rhombus import runtime
 
 
 class RhombusObject:
@@ -76,11 +78,11 @@ class RhombusObject:
         return self.build().serialize_toplevel()
   
 
-@dataclass_transform(field_specifiers=(Field, field))
+@dataclass_transform(field_specifiers=(dataclasses.Field, dataclasses.field))
 class _DSLConfigMeta(type):
     def __new__(mcls, name: str, bases: tuple[type, ...], ns: dict[str, Any]) -> type:
         cls = super().__new__(mcls, name, bases, ns)
-        cls = dataclass(cls, eq=True)
+        cls = dataclasses.dataclass(cls, eq=True)
         if "__hash__" not in ns and "DSLConfig" in globals():
             cls.__hash__ = DatapackNodeConfig.__hash__
         return cls
@@ -106,7 +108,7 @@ class DatapackNodeConfig(RhombusObject, metaclass=_DSLConfigMeta):
             type(self),
             tuple(
                 (f.name, make_hashable(getattr(self, f.name)))
-                for f in dataclass_fields(self)
+                for f in dataclasses.fields(self)
             ),
         ))
     
@@ -127,7 +129,7 @@ class DatapackResourceConfig[T: DatapackResource](DatapackNodeConfig):
         **RhombusObject** : to adopt logic for compiling to files for the Beet framework.
     """
     _resource_type: ClassVar[type[T]]
-    _reference: str | None = field(default=None, init=False)
+    _reference: str | None = dataclasses.field(default=None, init=False)
     
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -182,7 +184,7 @@ class DatapackResourceConfig[T: DatapackResource](DatapackNodeConfig):
     
     
     @classmethod
-    @datapack_handler
+    @runtime.datapack_handler
     def from_datapack(cls, dp: beet.DataPack, identifier: str, *, keep_identifier: bool = True) -> Self | None:
         """Creates an instance of the resource from a Beet datapack.
         

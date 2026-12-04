@@ -18,8 +18,8 @@ from typing import Literal
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro
 
-from .fast_noise_config import FastNoiseConfig
-from . import types
+from rhombus.library.lithostitched.fast_noise_config import FastNoiseConfig
+from rhombus.library.lithostitched import types
 
 
 @macro

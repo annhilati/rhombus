@@ -12,7 +12,7 @@ from typing import (
     get_origin,
     overload,
 )
-from types import UnionType
+import types
 import inspect
 import functools
 import sys
@@ -53,7 +53,7 @@ def _create_argument_processor[**P, R](
         if origin is Annotated:
             return hints_AnyDensity(get_args(hint)[0])
 
-        if origin is Union or isinstance(hint, UnionType):
+        if origin is Union or isinstance(hint, types.UnionType):
             return any(hints_AnyDensity(arg) for arg in get_args(hint))
 
         return False
@@ -69,7 +69,7 @@ def _create_argument_processor[**P, R](
         args = get_args(hint)
 
         # Union / |: try the first matching branch
-        if origin is Union or isinstance(hint, UnionType):
+        if origin is Union or isinstance(hint, types.UnionType):
             first_exception: Exception | None = None
 
             for arg in args:
@@ -158,17 +158,17 @@ def _coerce_node(res: Density | AnyDensity):
 def macro[**P](
     func: Callable[P, Any],
     *,
-    repr: Callable[["RhombusASTNode"], str] | None = None,
+    repr: Callable[[RhombusASTNode], str] | None = None,
 ) -> Callable[P, Density]: ...
 @overload
 def macro[**P](
     *,
-    repr: Callable[["RhombusASTNode"], str] | None = None,
+    repr: Callable[[RhombusASTNode], str] | None = None,
 ) -> Callable[[Callable[P, Any]], Callable[P, Density]]: ...
 def macro(
     func: Callable | None = None,
     *,
-    repr: Callable[["RhombusASTNode"], str] | None = None
+    repr: Callable[[RhombusASTNode], str] | None = None
 ) -> Callable:
     """The **`macro`** decorator allows functions to use special behaviour beneficial
     for writing density functions:

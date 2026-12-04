@@ -1,9 +1,8 @@
+from typing import Callable, Any
 import ast
 import inspect
 import textwrap
-from typing import Callable, Any
 
-# do not import from rhombus.std.conditional.fluent to avoid circular import
 
 def _dsl_is_nan(val: Any) -> Any:
     import math

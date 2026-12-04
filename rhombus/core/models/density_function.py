@@ -19,7 +19,7 @@ from rhombus.core.node import (
     field,
 )
 from rhombus.core.utils import JSONDict, JSONValue, BeetFile
-from rhombus.runtime import rho
+from rhombus import runtime
 
 
 # ======// DensityFunction Base Class //==========================================================//
@@ -42,7 +42,7 @@ class DensityFunction(DatapackNode):
         if (legacy_values := self.__class__.__rhombus_legacy_values__.get("id")):
             ns = self.__class__.__rhombus_namespace__
             for threshold, val in sorted(legacy_values.items(), reverse=False):
-                if rho._check_version(threshold, namespace=ns) is False:
+                if runtime.rho._check_version(threshold, namespace=ns) is False:
                     type_id = val
                     break
 
@@ -65,7 +65,7 @@ class DensityFunction(DatapackNode):
                 if ":" not in type_field:
                     type_field = "minecraft:" + type_field
 
-                target_class = rho.density_function_type_deserialization_register.get(
+                target_class = runtime.rho.density_function_type_deserialization_register.get(
                     type_field
                 )
                 if target_class is None:
@@ -162,9 +162,9 @@ class Reference(DensityFunction):
     def deserialize_inline(cls, data: str) -> Self | DensityFunction:
         data = "minecraft:" + data if ":" not in data else data
 
-        dp = rho.datapack
+        dp = runtime.rho.datapack
         if dp is not None and (f := dp[WorldgenDensityFunction].get(data)) is not None:
-            if rho.deserialize_references_inline:
+            if runtime.rho.deserialize_references_inline:
                 return DensityFunction.deserialize_toplevel(f.data)
             return Reference(data, DensityFunction.deserialize_toplevel(f.data))
 

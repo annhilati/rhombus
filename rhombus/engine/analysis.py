@@ -9,36 +9,27 @@ __all__ = [
 ]
 
 
-from dataclasses import dataclass, field
 from typing import Any
+import dataclasses
 
-from rhombus.core import (
-    DatapackNode,
-    DensityFunction,
-    DatapackResource,
-    CodecStruct,
-    Reference,
-    walk,
-)
-from rhombus.library.vanilla import types as vt, legacy_types as lt 
-from rhombus import engine
-
-from .utils import TRUE_CACHERS
+from rhombus.core.node import DatapackNode, walk
+from rhombus.core.models import DensityFunction, Reference, DatapackResource, CodecStruct
+from rhombus.engine.utils import TRUE_CACHERS, IDENTIFIER_PREAMBLE
 
 
-@dataclass
+@dataclasses.dataclass
 class DensityFunctionStats:
     effective: int = 0
     total: int = 0
-    effective_counts: dict[type[DensityFunction], int] = field(default_factory=dict)
-    total_counts: dict[type[DensityFunction], int] = field(default_factory=dict)
+    effective_counts: dict[type[DensityFunction], int] = dataclasses.field(default_factory=dict)
+    total_counts: dict[type[DensityFunction], int] = dataclasses.field(default_factory=dict)
     defined_references: int = 0
     defined_reference_uses: int = 0
     unknown_references: int = 0
     unknown_reference_uses: int = 0
 
 
-@dataclass
+@dataclasses.dataclass
 class ResourceTypeStats:
     unique_definitions: int = 0
     effective_uses: int = 0
@@ -47,28 +38,28 @@ class ResourceTypeStats:
     unknown_reference_uses: int = 0
 
 
-@dataclass
+@dataclasses.dataclass
 class DatapackResourceStats:
     unique_definitions: int = 0
     effective_uses: int = 0
     total_uses: int = 0
     unique_unknown_references: int = 0
     unknown_reference_uses: int = 0
-    types: dict[type[DatapackResource], ResourceTypeStats] = field(default_factory=dict)
+    types: dict[type[DatapackResource], ResourceTypeStats] = dataclasses.field(default_factory=dict)
 
 
-@dataclass
+@dataclasses.dataclass
 class NodeGroupStats[T: DatapackNode]:
     total: int = 0
-    counts: dict[type[T], int] = field(default_factory=dict)
+    counts: dict[type[T], int] = dataclasses.field(default_factory=dict)
 
 
-@dataclass
+@dataclasses.dataclass
 class DensityFunctionComplexityInfo:
-    density_functions: DensityFunctionStats = field(default_factory=DensityFunctionStats)
-    datapack_resources: DatapackResourceStats = field(default_factory=DatapackResourceStats)
-    codec_structs: NodeGroupStats[CodecStruct] = field(default_factory=NodeGroupStats)
-    other: NodeGroupStats[DatapackNode] = field(default_factory=NodeGroupStats)
+    density_functions: DensityFunctionStats = dataclasses.field(default_factory=DensityFunctionStats)
+    datapack_resources: DatapackResourceStats = dataclasses.field(default_factory=DatapackResourceStats)
+    codec_structs: NodeGroupStats[CodecStruct] = dataclasses.field(default_factory=NodeGroupStats)
+    other: NodeGroupStats[DatapackNode] = dataclasses.field(default_factory=NodeGroupStats)
 
 
 def count_node_values(node: DatapackNode) -> dict[DatapackNode, int]:
@@ -207,7 +198,7 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
                 visit(item, we_are_in_cached, parent_already_cached, active_refs)
 
     root = node
-    while isinstance(root, Reference) and root.identifier.startswith(engine.IDENTIFIER_PREAMBLE) and root.definition is not None:
+    while isinstance(root, Reference) and root.identifier.startswith(IDENTIFIER_PREAMBLE) and root.definition is not None:
         root = root.definition
 
     visit(root, we_are_in_cached=False)

@@ -7,15 +7,15 @@ This module significantly expands the flexibility of terrain generation by addin
 [Wiki](https://github.com/klinbee/More-Density-Functions/wiki)
 """
 
-from .functions import *
-from .sub_parameters import (
+from rhombus.library.moredfs.functions import *
+from rhombus.library.moredfs.sub_parameters import (
     DerivativeComponent,
     DistanceMetric,
     ExtraOctaves,
     RandomSampler,
     JitterSampler,
 )
-from . import types
+from rhombus.library.moredfs import types
 
 from rhombus.core.environment import ModExtension as _ModExtension
 from rhombus.core.models.density_function import DensityFunction as _DensityFunction

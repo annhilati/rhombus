@@ -1,22 +1,20 @@
-from __future__ import annotations
-
 __all__ = ["when", "ConditionSelector", "Condition", "Causality"]
 
-from dataclasses import dataclass, field
 from typing import Any, Callable
-from enum import Enum
+import dataclasses
+import enum
 
 from rhombus.core.models.density_function import DensityFunction
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std import caching
-import rhombus.library.vanilla.types as vt
+from rhombus.library.vanilla import types as vt
 
-from .functions import range_choice, interval_select
+from rhombus.std.conditional.functions import range_choice, interval_select
 
 EPSILON = 1e-7
 OMEGA = vt.literal_number_limit
 
-class Relation(str, Enum):
+class Relation(str, enum.Enum):
     EQUALS = "=="
     UNEQUAL = "!="
     LESS_THAN = "<"
@@ -92,7 +90,7 @@ class Condition:
         )
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class ComparisonCondition(Condition):
     input: DensityFunction
     relation: Relation
@@ -203,7 +201,7 @@ class ComparisonCondition(Condition):
         raise ValueError(f"Unsupported relation: {relation}")
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class AndCondition(Condition):
     left: Condition
     right: Condition
@@ -220,7 +218,7 @@ class AndCondition(Condition):
         )
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class OrCondition(Condition):
     left: Condition
     right: Condition
@@ -235,7 +233,7 @@ class OrCondition(Condition):
         return self.left._compile(when_true, self.right._compile(when_true, when_false))
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class NotCondition(Condition):
     inner: Condition
 
@@ -353,9 +351,9 @@ class ConditionSelector:
 # ======// Causality Class //=====================================================================//
 
 
-@dataclass
+@dataclasses.dataclass
 class Causality:
-    _cases: list[tuple[Condition, DensityFunction]] = field(default_factory=list)
+    _cases: list[tuple[Condition, DensityFunction]] = dataclasses.field(default_factory=list)
 
     def elsewhen(self, subject: AnyDensity) -> "ConditionSelector":
         """Specifies a fallback option for the conditionality if none of the

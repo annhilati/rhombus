@@ -5,7 +5,8 @@ from typing import Any, Iterable, Callable
 import dataclasses
 import sys
 
-from rhombus.core import DatapackNode, RhombusASTNode, DensityFunction, Reference, constant, walk
+from rhombus.core.models import DatapackNode, DensityFunction, Reference, constant, walk
+from rhombus.core.abstract import RhombusASTNode
 from rhombus.engine.analysis import count_node_values
 from rhombus.engine.utils import (
     TRUE_CACHERS,
@@ -15,8 +16,8 @@ from rhombus.engine.utils import (
     generate_identifier,
     unwrap_nested_references,
 )
-from rhombus.std.builtin.density import Density
 from rhombus.library.vanilla import types as vt
+from rhombus.std.builtin.density import Density
 
 
 # Datapack density functions can have exceptionally deep ASTs.

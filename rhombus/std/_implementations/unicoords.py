@@ -49,18 +49,15 @@ density functions.
 """
 
 from rhombus.std.builtin.density import Density
-from rhombus.std.math import mul, add
-from rhombus.std.conditional import range_choice
-from rhombus.std.noise import Noise, noise
-from rhombus.std.caching import upscale, optimize, flat_cache, cache_2d
+from rhombus.std import math, conditional, noise, caching
 
 
-_coord_stripe_noise = Noise(78, [1])
-_coord_quad_noise = Noise(88, [1])
-_coord_base = Density(flat_cache(
-    cache_2d(
+_coord_stripe_noise = noise.Noise(78, [1])
+_coord_quad_noise = noise.Noise(88, [1])
+_coord_base = Density(caching.flat_cache(
+    caching.cache_2d(
         -1
-        * noise(
+        * noise.noise(
             noise=_coord_stripe_noise,
             xz_scale=2**-52,
             y_scale=0,
@@ -75,10 +72,10 @@ _coord_base = Density(flat_cache(
 def coord_component(
     shift_x: float, shift_z: float, quad_shift_x: float, quad_shift_z: float
 ):
-    innermost = range_choice(
+    innermost = conditional.range_choice(
         input=(
             _coord_base
-            + noise(
+            + noise.noise(
                 noise=_coord_stripe_noise,
                 xz_scale=2**-55,
                 y_scale=0,
@@ -95,13 +92,13 @@ def coord_component(
 
     value = innermost
     for i in range(25):
-        value = add(
-            2**i if 2**i < 1_000_000 else (mul(65536.0, 2**i / 65536.0 if i != 24 else -(2**i) / 65536.0)),
-            mul(
-                range_choice(
+        value = math.add(
+            2**i if 2**i < 1_000_000 else (math.mul(65536.0, 2**i / 65536.0 if i != 24 else -(2**i) / 65536.0)),
+            math.mul(
+                conditional.range_choice(
                     input=(
                         _coord_base
-                        + noise(
+                        + noise.noise(
                             noise=_coord_stripe_noise,
                             xz_scale=2 ** (-56 - i),
                             y_scale=0,
@@ -119,9 +116,9 @@ def coord_component(
             ),
         )
 
-    outermost_mul = mul(
-        range_choice(
-            input=noise(
+    outermost_mul = math.mul(
+        conditional.range_choice(
+            input=noise.noise(
                 noise=_coord_quad_noise,
                 xz_scale=2**-25,
                 y_scale=0,
@@ -137,4 +134,4 @@ def coord_component(
         value,
     )
 
-    return optimize(upscale(flat_cache(cache_2d(outermost_mul.build()))), min_size=5)
+    return caching.optimize(caching.upscale(caching.flat_cache(caching.cache_2d(outermost_mul.build()))))

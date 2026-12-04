@@ -11,13 +11,10 @@ __all__ = [
 from typing import Literal, Callable, Iterable, Any
 import warnings
 
-from rhombus.core import DensityFunction, Reference
+from rhombus.core.models.density_function import DensityFunction, Reference
+from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
-
-import rhombus.library.vanilla.types as vt
-import rhombus.library.vanilla.legacy_types as lt
-
 from rhombus import engine
 
 

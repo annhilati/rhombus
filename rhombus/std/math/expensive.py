@@ -9,7 +9,7 @@ iterative methods, such as Newton's method.
 """
 
 from typing import Callable
-import math as py_math
+import math as pymath
 
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro
@@ -41,7 +41,7 @@ def exp(df: AnyDensity, terms: int = 4) -> Density:
         raise ValueError("Need one term at least")
 
     return caching.cache_where(math.sum(Density(1), *(
-        (df**k) / py_math.factorial(k) for k in range(1, terms + 1)
+        (df**k) / pymath.factorial(k) for k in range(1, terms + 1)
     )), targets=(df,))
 
 

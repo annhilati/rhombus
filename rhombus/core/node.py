@@ -13,9 +13,9 @@ __all__ = [
 
 
 from typing import Self, Any, ClassVar, Callable, Union, TypeAliasType, Literal, ForwardRef, dataclass_transform, get_origin, get_args
-from types import EllipsisType, UnionType
-from functools import cached_property
-from collections.abc import Iterator
+import functools
+import collections.abc
+import types
 import dataclasses
 import inspect
 import copy
@@ -28,8 +28,8 @@ from rhombus.core.environment import RhombusEnvironment, DatapackVersion, Versio
 
 @dataclasses.dataclass
 class FieldMeta:
-    added_with: DatapackVersion | VersionString | VersionTuple | EllipsisType = ...,
-    removed_with: DatapackVersion | VersionString | VersionTuple | EllipsisType = ...,
+    added_with: DatapackVersion | VersionString | VersionTuple | types.EllipsisType = ...,
+    removed_with: DatapackVersion | VersionString | VersionTuple | types.EllipsisType = ...,
     legacy_keys: dict[DatapackVersion | VersionString | VersionTuple, str] = dataclasses.field(default_factory=dict)
     legacy_types: dict[DatapackVersion | VersionString | VersionTuple, Annotation] = dataclasses.field(default_factory=dict)
     legacy_values: dict[DatapackVersion | VersionString | VersionTuple, Any] = dataclasses.field(default_factory=dict)
@@ -273,7 +273,7 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
     __dataclass_fields__:      ClassVar[dict[str, dataclasses.Field]]
     __dataclass_params__:      ClassVar[Any]
     __match_args__:            ClassVar[tuple[str, ...]]
-    __rhombus_versions__:      ClassVar[tuple[DatapackVersion | VersionString | VersionTuple, DatapackVersion | VersionString | VersionTuple | EllipsisType] | None]
+    __rhombus_versions__:      ClassVar[tuple[DatapackVersion | VersionString | VersionTuple, DatapackVersion | VersionString | VersionTuple | types.EllipsisType] | None]
     __rhombus_namespace__:     ClassVar[str]
     __rhombus_legacy_values__: ClassVar[dict[str, dict[DatapackVersion | VersionString | VersionTuple, Any]]]
     __rhombus_fields__:        ClassVar[dict[str, FieldMeta]]
@@ -363,7 +363,7 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
         return nodes
 
 
-    @cached_property
+    @functools.cached_property
     def identifier(self) -> str:
         """Resource identifier of this node."""
         from rhombus import engine
@@ -480,7 +480,7 @@ def get_known_datapack_types() -> dict[str, Any]:
 
 # ======// Traversing //=========================================================================//
 
-def walk(node: DatapackNode | Any) -> Iterator[DatapackNode]:
+def walk(node: DatapackNode | Any) -> collections.abc.Iterator[DatapackNode]:
     """Yields all DatapackNode in the tree recursively (top-down)."""
 
     if isinstance(node, DatapackNode):
@@ -654,7 +654,7 @@ def _deserialize_any[T](v: Any, t: type[T], *, top_level: bool) -> T:
             _deserialize_any(m, arg, top_level=False) for m, arg in zip(v, args)
         )
 
-    if origin in (Union, UnionType):
+    if origin in (Union, types.UnionType):
         for arg in args:
             if arg is type(None) and v is None:
                 return None

@@ -5,7 +5,7 @@ generation for datapacks, as well as some tools that are generally well
 suited for this purpose.
 """
 
-from . import (
+from rhombus.std import (
     caching,
     conditional,
     coords,
