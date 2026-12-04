@@ -85,6 +85,9 @@ class DensityFunction(DatapackNode):
             # Literal constant
             elif isinstance(data, (int, float)):
                 return constant(float(data))
+            elif isinstance(data, str):
+                return Reference.deserialize_inline(data)
+                # TODO: Check this
             else:
                 raise TypeError(
                     f"Cannot deserialize density function from type '{type(data).__name__}' at top level"

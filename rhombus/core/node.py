@@ -22,7 +22,7 @@ import copy
 import warnings
 import builtins
 
-from rhombus.core.utils import JSONValue, BeetFile, Annotation, fields, JSON_hash, check_type, annotated_fields
+from rhombus.core.utils import JSONValue, JSONDict, BeetFile, Annotation, fields, check_type, annotated_fields
 from rhombus.core.environment import RhombusEnvironment, DatapackVersion, VersionString, VersionTuple, get_module_extension_namespace, parse_version_specifier
 
 
