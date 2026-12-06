@@ -1,6 +1,6 @@
 __all__ = ["IDENTIFIER_PREAMBLE", "generate_identifier", "unwrap_nested_references"]
 
-from typing import Callable
+from typing import Callable, Collection
 import dataclasses
 import hashlib
 
@@ -67,21 +67,23 @@ def _is_expensive_noise(n: vt.noise | lt.shifted_noise) -> bool:
     return (n.noise.octave_count or 0) >= 1
 
 
-TRUE_CACHERS: list[type[DensityFunction]] = [vt.cache, lt.cache_2d, lt.cache_all_in_cell, lt.flat_cache] # TODO: Make these environment variables and populate by extensions?
+TRUE_CACHES: list[type[DensityFunction]] = [vt.cache, lt.cache_2d, lt.cache_all_in_cell, lt.flat_cache] # TODO: Make these environment variables and populate by extensions?
 CACHE_LIKES: list[type[DensityFunction]] = [lt.interpolated, vt.upscale]
 EXPENSIVE_NODES: dict[type[DensityFunction], Callable[[DensityFunction], bool]] = { # NOTE: The functions return True when the nodes should be cached
     vt.noise: _is_expensive_noise,
     lt.shifted_noise: _is_expensive_noise,
     vt.old_blended_noise: lambda n: n.xz_scale != 0 and n.y_scale != 0
 }
-DONT_CACHE_INSIDE: list[type[DensityFunction]] = [vt.domain_warp]
+DONT_CACHE_INSIDE: dict[type[DensityFunction], Callable[[DensityFunction], Collection[str]]] = {  # NOTE: The functions return what fields to not cache
+    vt.domain_warp: lambda n: ["input"],
+}
 
 
 def unwrap_nested_references(df: DensityFunction) -> DensityFunction:
     """Inlines immediately nested auto-generated caching references (e.g. `flat_cache(cache_2d(...))`)
     so chained cachers do not produce redundant separate files, while keeping shared subtrees intact.
     """
-    cacher_types = tuple(TRUE_CACHERS + CACHE_LIKES)
+    cacher_types = tuple(TRUE_CACHES + CACHE_LIKES)
 
     while (
         isinstance(df, Reference)
@@ -90,7 +92,7 @@ def unwrap_nested_references(df: DensityFunction) -> DensityFunction:
     ):
         df = df.definition
 
-    if isinstance(df, cacher_types) and hasattr(df, "input"): # obviously, the cache's input is not trivial. This could be improved
+    if isinstance(df, cacher_types) and hasattr(df, "input"): # TODO: obviously, the cache's input is not trivial. This could be improved
         inner = df.input
         while (
             isinstance(inner, Reference)

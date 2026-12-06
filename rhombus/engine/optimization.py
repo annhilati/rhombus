@@ -8,16 +8,16 @@ from rhombus.core.models import DatapackNode, DensityFunction, Reference, consta
 from rhombus.core.abstract import RhombusASTNode
 from rhombus.engine.analysis import count_node_values
 from rhombus.engine.utils import (
-    TRUE_CACHERS,
+    TRUE_CACHES,
     CACHE_LIKES,
     EXPENSIVE_NODES,
-    DONT_CACHE_INSIDE,
     generate_identifier,
     unwrap_nested_references,
 )
 from rhombus.library.vanilla import types as vt
 from rhombus.std.builtin.density import Density
 
+# TODO: Add controll of when to partition in newer versions and how to wrap
 
 # Datapack density functions can have exceptionally deep ASTs.
 # We bump the recursion limit to prevent crashes during tree traversals and recursive hashing.
@@ -99,7 +99,7 @@ def transform_density_tree(
             return memo[memo_key]
 
         if isinstance(value, DensityFunction):
-            cacher_types = tuple(TRUE_CACHERS)
+            cacher_types = tuple(TRUE_CACHES)
             is_inline_cacher = isinstance(value, cacher_types)
             is_already_cached_ref = isinstance(value, Reference) and isinstance(
                 value.definition, cacher_types
@@ -167,6 +167,30 @@ def transform_density_tree(
     return visit_and_replace_if_needed(root), replacement_info
 
 
+def _count_cacheable_occurrences(root: DatapackNode) -> dict[DatapackNode, int]:
+    """Counts node occurrences outside cache-bypassing subtrees (configured via `DONT_CACHE_INSIDE`)."""
+    counts: dict[DatapackNode, int] = {}
+
+    def collect(value: Any) -> None:
+        if isinstance(value, DatapackNode):
+            counts[value] = counts.get(value, 0) + 1
+            # Skip fields whose evaluation context bypasses caches so unreachable uses don't inflate counts
+            blocked_fields = EXPENSIVE_NODES.get(type(value))(value) if EXPENSIVE_NODES.get(type(value)) is not None and isinstance(value, DensityFunction) else ()
+            for field_name, field_value in value.fields.items():
+                if field_name not in blocked_fields:
+                    collect(field_value)
+        elif isinstance(value, (list, tuple, set, frozenset)):
+            for item in value:
+                collect(item)
+        elif isinstance(value, dict):
+            for k, v in value.items():
+                collect(k)
+                collect(v)
+
+    collect(root)
+    return counts
+
+
 def optimize_density_function(
     root: DensityFunction,
     *,
@@ -174,14 +198,13 @@ def optimize_density_function(
     min_occurrences: int = 2,
 ) -> tuple[DensityFunction, dict[DensityFunction, int]]:
     """Optimizes a `DensityFunction` AST by automatically caching recurring expensive or large subtrees."""
-    occurrences = count_node_values(root)
+    occurrences = _count_cacheable_occurrences(root)
     subtree_stats = _compute_subtree_stats(root)
     replacement_info: dict[DensityFunction, int] = {}
     memo: dict[tuple[int, int, bool, bool], Any] = {}
 
-    cacher_types = tuple(TRUE_CACHERS)
+    cacher_types = tuple(TRUE_CACHES)
     cache_like_types = tuple(CACHE_LIKES)
-    dont_cache_inside_types = tuple(DONT_CACHE_INSIDE)
 
     def _should_cache(
         node: DensityFunction,
@@ -193,6 +216,7 @@ def optimize_density_function(
             return False
         if isinstance(node, (Reference, constant)) or isinstance(node, cacher_types + cache_like_types):
             return False
+        # Subtract evaluations already deduplicated by ancestor caches along the current branch
         effective_occ = occurrences.get(node, 0) - saved_evals
         if effective_occ < min_occurrences:
             return False
@@ -215,9 +239,12 @@ def optimize_density_function(
 
             child_saved_evals = saved_evals
             if should_cache or is_cacher:
+                # Caching this node removes (occ - 1) redundant evaluations for all descendant nodes
                 child_saved_evals += max(0, occurrences.get(value, 0) - 1)
 
-            child_inside_no_cache = inside_no_cache or isinstance(value, dont_cache_inside_types)
+            # Only block caching in specific fields that switch to an isolated context (e.g. domain_warp.input),
+            # keeping sibling fields evaluated in the outer context (e.g. offset_x/y/z) cacheable.
+            no_cache_fields = EXPENSIVE_NODES.get(type(value))(value) if EXPENSIVE_NODES.get(type(value)) is not None else ()
 
             current_fields = value.fields
             new_fields = {
@@ -225,7 +252,7 @@ def optimize_density_function(
                     fv,
                     child_saved_evals,
                     skip_direct_cacher_input=(is_cacher and fn == "input"),
-                    inside_no_cache=child_inside_no_cache,
+                    inside_no_cache=(inside_no_cache or fn in no_cache_fields),
                 )
                 for fn, fv in current_fields.items()
             }

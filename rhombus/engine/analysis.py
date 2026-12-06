@@ -13,7 +13,7 @@ import dataclasses
 
 from rhombus.core.node import DatapackNode, walk
 from rhombus.core.models import DensityFunction, Reference, DatapackResource, CodecStruct
-from rhombus.engine.utils import TRUE_CACHERS, IDENTIFIER_PREAMBLE
+from rhombus.engine.utils import TRUE_CACHES, IDENTIFIER_PREAMBLE
 
 
 @dataclasses.dataclass
@@ -131,7 +131,7 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
                 out.density_functions.effective += 1
                 increment_type(out.density_functions.effective_counts, value)
 
-            if isinstance(value, tuple(TRUE_CACHERS)):
+            if isinstance(value, tuple(TRUE_CACHES)):
                 we_are_in_cached = True
 
             for child_node in value.fields.values():
