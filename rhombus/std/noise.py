@@ -353,7 +353,7 @@ def cellular_noise(
     max_jitter = (scale / 2) * jitter
 
     # New randoms for all axes. Deactivate uniform to save performance
-    jitter_random = math.linalg.DensityVector(
+    jitter_random = math.linalg.DensityVec3(
         random(-1, 1, uniform=False),
         random(-1, 1, uniform=False),
         random(-1, 1, uniform=False)
@@ -378,7 +378,7 @@ def cellular_noise(
     cell_y = 64 if dim == "xz" else pymath.gcd(scale, 16)
 
     # Cached coordinates (~30 reuses per block)
-    coords_cached = math.linalg.DensityVector(
+    coords_cached = math.linalg.DensityVec3(
         coords.x(),
         coords.y(),
         coords.z(),
@@ -398,12 +398,12 @@ def cellular_noise(
         for i in (-1, 0, 1):
             for k in (-1, 0, 1):
 
-                center = base.xz + math.linalg.DensityVector(
+                center = base.xz + math.linalg.DensityVec2(
                     i * scale + scale / 2,
                     k * scale + scale / 2,
                 )
 
-                dj = math.linalg.DensityVector(
+                dj = math.linalg.DensityVec2(
                     get_jitter(jitter_random.x, center.u, 0, center.v),
                     get_jitter(jitter_random.z, center.u, 0, center.v),
                 )
@@ -423,13 +423,13 @@ def cellular_noise(
             for j in (-1, 0, 1):
                 for k in (-1, 0, 1):
 
-                    center = base + math.linalg.DensityVector(
+                    center = base + math.linalg.DensityVec3(
                         i * scale + scale / 2,
                         j * scale + scale / 2,
                         k * scale + scale / 2,
                     )
                     
-                    dj = math.linalg.DensityVector(
+                    dj = math.linalg.DensityVec3(
                         get_jitter(jitter_random.x, center.x, center.y, center.z),
                         get_jitter(jitter_random.y, center.x, center.y, center.z),
                         get_jitter(jitter_random.z, center.x, center.y, center.z),

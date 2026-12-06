@@ -2,7 +2,6 @@
 
 __all__ = ["extrude_heightmap", "flatten"]
 
-
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus.std import coords

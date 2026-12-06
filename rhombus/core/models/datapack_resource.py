@@ -1,6 +1,5 @@
 __all__ = ["DatapackResource"]
 
-
 from typing import ClassVar, Self, Any
 import dataclasses
 import copy

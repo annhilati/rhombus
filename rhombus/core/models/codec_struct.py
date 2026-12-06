@@ -1,6 +1,5 @@
 __all__ = ["CodecStruct"]
 
-
 from typing import ClassVar
 
 from rhombus.core.node import DatapackNode

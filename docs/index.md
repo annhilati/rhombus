@@ -9,7 +9,7 @@ Starting with 1.18.2, they are data driven, which means that terrain can be modi
 However, like many other things in datapacks, writing these is difficult due to the incomprehensible source format and the lack of good development environments.
 In addition, the difficulty of density functions goes beyond mere development know-how and also requires a high degree of mathematical background knowledge and creativity — similar to the development of shaders.
 
-*Rhombus* [ˈʁɔmbʊs] is a tool that facilitates some of these aspects, primarily designed to speed up the work process when you already know what you are doing.
+*Rhombus* [ˈʁɔmbʊs] is an SDK that facilitates some of these aspects, primarily designed to speed up the work process when you already know what you are doing.
 
 !!! info "Beet Interoperability"
     Rhombus is built on the Python-based datapack toolkit [Beet](https://github.com/mcbeet/beet). File handling and the integrated developing tools use it, but you are not required to use the Beet pipeline itself for your projects.

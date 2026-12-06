@@ -133,7 +133,6 @@ class RhombusPreviewService:
     def _setup_routes(self):
         self.app.add_api_route("/data", self.get_data, methods=["GET"])
         self.app.add_api_route("/events", self.get_events, methods=["GET"])
-        self.app.add_api_route("/addons/scripts", self.get_scripts, methods=["GET"])
 
         dist_dir = importlib.resources.files("rhombus.preview").joinpath("dist")
         self.app.mount("/", StaticFiles(directory=dist_dir, html=True), name="frontend")

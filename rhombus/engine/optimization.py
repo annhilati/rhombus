@@ -1,6 +1,5 @@
 __all__ = ["transform_density_tree", "optimize_density_function", "Conditions"]
 
-
 from typing import Any, Iterable, Callable
 import dataclasses
 import sys

@@ -8,7 +8,6 @@ __all__ = [
     "NodeGroupStats",
 ]
 
-
 from typing import Any
 import dataclasses
 
@@ -78,11 +77,6 @@ def count_node_values(node: DatapackNode) -> dict[DatapackNode, int]:
     return counts
 
 
-def _increment_type(target: dict[type[Any], int], obj: DatapackNode) -> None:
-    node_type = type(obj)
-    target[node_type] = target.get(node_type, 0) + 1
-
-
 def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
     if not isinstance(node, DensityFunction):
         raise TypeError("Expected DensityFunction instance")
@@ -92,6 +86,10 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
     visited_cached_dfs: set[DensityFunction] = set()
     visited_resources: set[DatapackResource] = set()
     visited_resource_refs: set[str] = set()
+
+    def increment_type(target: dict[type[Any], int], obj: DatapackNode) -> None:
+        node_type = type(obj)
+        target[node_type] = target.get(node_type, 0) + 1
 
     def visit(
         value: DatapackNode | Any,
@@ -124,14 +122,14 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
                 return
 
             out.density_functions.total += 1
-            _increment_type(out.density_functions.total_counts, value)
+            increment_type(out.density_functions.total_counts, value)
 
             already_counted = parent_already_cached or (we_are_in_cached and value in visited_cached_dfs)
             if not already_counted:
                 if we_are_in_cached:
                     visited_cached_dfs.add(value)
                 out.density_functions.effective += 1
-                _increment_type(out.density_functions.effective_counts, value)
+                increment_type(out.density_functions.effective_counts, value)
 
             if isinstance(value, tuple(TRUE_CACHERS)):
                 we_are_in_cached = True
@@ -177,13 +175,13 @@ def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
 
         elif isinstance(value, CodecStruct):
             out.codec_structs.total += 1
-            _increment_type(out.codec_structs.counts, value)
+            increment_type(out.codec_structs.counts, value)
             for child_node in value.fields.values():
                 visit(child_node, we_are_in_cached=we_are_in_cached, parent_already_cached=parent_already_cached, active_refs=active_refs)
 
         elif isinstance(value, DatapackNode):
             out.other.total += 1
-            _increment_type(out.other.counts, value)
+            increment_type(out.other.counts, value)
             for child_node in value.fields.values():
                 visit(child_node, we_are_in_cached=we_are_in_cached, parent_already_cached=parent_already_cached, active_refs=active_refs)
 

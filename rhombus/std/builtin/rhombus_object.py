@@ -1,9 +1,8 @@
 __all__ = ["RhombusObject", "DatapackNodeConfig", "DatapackResourceConfig", "field"]
 
-
 from typing import Any, Self, ClassVar, Callable, dataclass_transform
+from dataclasses import field # re-export
 import dataclasses
-from dataclasses import field
 import functools
 
 import beet

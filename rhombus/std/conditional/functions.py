@@ -1,6 +1,5 @@
 __all__ = ["range_choice", "interval_select", "half_negative", "quarter_negative"]
 
-
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus.library.vanilla import types as vt

@@ -1,6 +1,5 @@
 __all__ = ["invert", "clamp", "config_constant", "config_noise"]
 
-
 from rhombus.std.noise import Noise
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro

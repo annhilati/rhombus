@@ -8,7 +8,6 @@ __all__ = [
     "Unknown",
 ]
 
-
 from typing import ClassVar, Self
 import warnings
 

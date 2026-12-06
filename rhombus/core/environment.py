@@ -1,6 +1,11 @@
-from __future__ import annotations
-
-__all__ = ["DatapackVersion", "VersionTuple", "RhombusEnvironment", "ModExtension", "get_module_extension_namespace", "parse_version_specifier"]
+__all__ = [
+    "DatapackVersion",
+    "VersionTuple",
+    "RhombusEnvironment",
+    "ModExtension",
+    "get_module_extension_namespace",
+    "parse_version_specifier"
+]
 
 from typing import TYPE_CHECKING, Callable, Any, Optional, Protocol, overload
 import types

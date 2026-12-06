@@ -1,4 +1,11 @@
-from typing import Any, Optional, Self, Callable, Protocol, get_type_hints, get_args
+__all__ = [
+    "RhombusASTNode",
+    "LazyDispatcher",
+    "register_implementation",
+    "has_implementation_registrations",
+]
+
+from typing import Any, Optional, Self, Callable, get_type_hints, get_args
 from types import EllipsisType
 import inspect
 import functools
@@ -14,13 +21,6 @@ from rhombus.core.environment import (
 from rhombus.core.models import DatapackNode
 from rhombus.core.utils import make_hashable
 from rhombus import runtime
-
-__all__ = [
-    "RhombusASTNode",
-    "LazyDispatcher",
-    "register_implementation",
-    "has_implementation_registrations",
-]
 
 
 class RhombusASTNode[T]:

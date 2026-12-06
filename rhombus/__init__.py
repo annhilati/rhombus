@@ -1,4 +1,4 @@
-"""The Python-embedded Domain specific Language for Minecraft Terrain Generation.
+"""The Python SDK for Minecraft Terrain Generation - Especially Density Functions and Material Rules.
 
 [Documentation](https://annhilati.github.io/rhombus) •
 [GitHub](https://github.com/annhilati/rhombus)

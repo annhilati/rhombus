@@ -1,9 +1,8 @@
 __all__ = ["lonely_island", "floating_islands"]
 
-
 from rhombus.std.builtin.density import Density
 
-from . import types
+from rhombus.library.ensity import types
 
 
 def lonely_island() -> Density:

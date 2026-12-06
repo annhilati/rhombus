@@ -59,6 +59,9 @@ def _create_argument_processor[**P, R](
         return False
 
     def resolve_value(val: Any, hint: Annotation) -> Any:
+        if val is None or val is Ellipsis:
+            return val
+
         # Leaf: AnyDensity -> Density(...)
         if hints_AnyDensity(hint) or hint is Density or str(hint) == "Density" or str(hint) == "~Density":
             if isinstance(val, Density):

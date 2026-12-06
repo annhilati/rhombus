@@ -387,3 +387,8 @@ def domain_pin(df: AnyDensity, *, x: AnyDensity = ..., y: AnyDensity = ..., z: A
         dy=y-_y() if y is not ... else 0,
         dz=z-_z() if z is not ... else 0
     )
+
+
+# Expressive Aliases
+at = domain_pin
+shift = domain_shift

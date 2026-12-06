@@ -11,7 +11,6 @@ __all__ = [
     "deserialize_any_inline",
 ]
 
-
 from typing import Self, Any, ClassVar, Callable, Union, TypeAliasType, Literal, ForwardRef, dataclass_transform, get_origin, get_args
 import functools
 import collections.abc
