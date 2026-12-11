@@ -1,6 +1,7 @@
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, Optional
 
-from rhombus.core import DatapackNode, DensityFunction, CodecStruct, JSONDict, field
+from rhombus.core.models import DatapackNode, DensityFunction, CodecStruct, field, serialize_any_inline
+from rhombus.core.utils import JSONDict
 from rhombus.library.vanilla.types import NoiseDefinition, VerticalAnchor
 
 
@@ -10,7 +11,7 @@ class BlockState(CodecStruct):
         self.id = "minecraft:" + self.id if ":" not in self.id else self.id
 
     id: str
-    properties: JSONDict
+    properties: Optional[JSONDict] = None
 
 
 # NOTE: Some fields changed and conditions got added during the snapshots of datapack version 8. They are not present.
@@ -18,6 +19,15 @@ class BlockState(CodecStruct):
 
 class MaterialRule(DatapackNode, versions=(8, ...)):
     type: ClassVar[str] # id or type? 
+
+    def serialize_toplevel(self):
+        return {
+            "type": self.type,
+            **{k: serialize_any_inline(v) for k, v in self.fields.items()}
+        }
+
+
+    # TODO: Deserialization       
   
     
 class badlands(MaterialRule):
@@ -56,6 +66,12 @@ class sequence(MaterialRule):
     
 class MaterialCondition(DatapackNode, versions=(8, ...)):
     type: ClassVar[str]
+
+    def serialize_toplevel(self):
+        return {
+            "type": self.type,
+            **{k: serialize_any_inline(v) for k, v in self.fields.items()}
+        }
     
     
 class above_preliminary_surface(MaterialCondition):
@@ -73,7 +89,6 @@ class hole(MaterialCondition):
     
 class noise_threshold(MaterialCondition):
     type: ClassVar[str] = "minecraft:noise_threshold"
-    # there was a field named name, but it was added and removed with datapack version 8
     noise: NoiseDefinition
     min_threshold: float
     max_threshold: float

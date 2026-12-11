@@ -3,6 +3,8 @@ import ast
 import inspect
 import textwrap
 
+# TODO: Check whether we can parse on file-level
+# TODO: Check whether we can implement a common abstraction for this kind of stuff
 
 def _dsl_is_nan(val: Any) -> Any:
     import math

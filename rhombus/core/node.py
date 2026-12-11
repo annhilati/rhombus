@@ -14,6 +14,7 @@ __all__ = [
 from typing import Self, Any, ClassVar, Callable, Union, TypeAliasType, Literal, ForwardRef, dataclass_transform, get_origin, get_args
 import functools
 import collections.abc
+import annotationlib
 import types
 import dataclasses
 import inspect
@@ -223,7 +224,7 @@ class NodeDataclassTransformer(type):
 
             original_init = cls.__init__
             
-            sig = inspect.signature(original_init)
+            sig = inspect.signature(original_init, annotation_format=annotationlib.Format.FORWARDREF)
 
             def __init__(self, *args, **kwargs):
                 bound = sig.bind_partial(self, *args, **kwargs)
