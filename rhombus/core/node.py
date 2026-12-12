@@ -22,7 +22,7 @@ import copy
 import warnings
 import builtins
 
-from rhombus.core.utils import JSONValue, JSONDict, BeetFile, Annotation, fields, check_type, annotated_fields
+from rhombus.core.utils import JSONValue, JSONDict, BeetFile, Annotation, fields, check_type, annotated_fields, make_hashable
 from rhombus.core.environment import RhombusEnvironment, DatapackVersion, VersionString, VersionTuple, get_module_extension_namespace, parse_version_specifier
 
 
@@ -136,7 +136,10 @@ class NodeDataclassTransformer(type):
                 meta.legacy_values = new_legacy_values
 
         legacy_values_map = {}
-        annotations = ns.get("__annotations__", {})
+        annotations = ns.get("__annotations__")
+        if annotations is None and callable(annotate := (ns.get("__annotate_func__") or ns.get("__annotate__"))):
+            annotations = annotationlib.call_annotate_function(annotate, format=annotationlib.Format.FORWARDREF)
+        annotations = annotations or {}
         for field_name, annotation in annotations.items():
             if "ClassVar" in str(annotation):
                 field_obj = ns.get(field_name)
@@ -317,7 +320,7 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
     def __hash__(self) -> int:
         h = getattr(self, "_cached_hash", None)
         if h is None:
-            h = hash((self.__class__, tuple(self.fields.items())))
+            h = hash((self.__class__, make_hashable(self.fields)))
             object.__setattr__(self, "_cached_hash", h)
         return h
 
