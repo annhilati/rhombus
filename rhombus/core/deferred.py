@@ -5,7 +5,7 @@ __all__ = [
     "has_implementation_registrations",
 ]
 
-from typing import Any, Optional, Self, Callable, get_type_hints, get_args
+from typing import Any, Optional, Self, Callable, Hashable, get_type_hints, get_args
 from types import EllipsisType
 import inspect
 import functools
@@ -13,6 +13,7 @@ import copy
 
 from rhombus.core.environment import (
     DatapackVersion,
+    RhombusEnvironment,
     VersionString,
     VersionTuple,
     get_module_extension_namespace,
@@ -20,7 +21,6 @@ from rhombus.core.environment import (
 )
 from rhombus.core.models import DatapackNode
 from rhombus.core.utils import make_hashable
-from rhombus import runtime
 
 
 class Deferred[T]:
@@ -40,8 +40,8 @@ class Deferred[T]:
         self.kwargs = kwargs
         self.repr_func = repr
 
-        self._cached_version: DatapackVersion = None
-        self._cached_node: T | None = None
+        self._cached_key: Any = ...
+        self._cached_node: Any = ...
 
     @classmethod
     def defer[T](
@@ -135,14 +135,16 @@ class Deferred[T]:
         name = getattr(self.dispatcher, "__name__", getattr(type(self.dispatcher), "__name__", "lazy"))
         return f"{name}({', '.join(parts)})"
 
-    def build(self) -> T:
-        current_version = runtime.rho.datapack_version
+    def build(self, cache_key: Hashable | None = None, *, env: RhombusEnvironment | None = None) -> T:
+        effective_key = cache_key
+        if effective_key is None and hasattr(self.dispatcher, "cache_key"):
+            effective_key = self.dispatcher.cache_key(env)
 
-        if self._cached_version == current_version and self._cached_node is not None:
+        if effective_key is not None and self._cached_key == effective_key and self._cached_node is not ...:
             return self._cached_node
 
         if isinstance(self.dispatcher, LazyDispatcher):
-            result = self.dispatcher._execute_for_version(*self.args, **self.kwargs) # type: ignore
+            result = self.dispatcher._execute_for_version(env, *self.args, **self.kwargs) # type: ignore
         else:
             result = self.dispatcher(*self.args, **self.kwargs)
 
@@ -154,7 +156,7 @@ class Deferred[T]:
                 return memo[node_id]
 
             if isinstance(node, Deferred):
-                res = node.build()
+                res = node.build(cache_key=cache_key, env=env)
                 memo[node_id] = res
                 return res
             
@@ -206,9 +208,10 @@ class Deferred[T]:
 
         result = _deep_build(result)
 
-        self._cached_version = current_version
-        self._cached_node = result
-        return self._cached_node
+        if effective_key is not None:
+            self._cached_key = effective_key
+            self._cached_node = result
+        return result
 
 
 
@@ -242,7 +245,17 @@ class LazyDispatcher:
     def __hash__(self) -> int:
         return hash(self.func)
 
-    def _execute_for_version(self, *args: Any, **kwargs: Any) -> Any:
+    def cache_key(self, env: RhombusEnvironment | None = None) -> tuple[Any, ...]:
+        if env is None:
+            from rhombus import runtime
+            env = runtime.rho
+        return (env.datapack_version, frozenset(env.versions.items()))
+
+    def _execute_for_version(self, env: RhombusEnvironment | None, *args: Any, **kwargs: Any) -> Any:
+        if env is None:
+            from rhombus import runtime
+            env = runtime.rho
+
         _implementation_registrations.clear()
 
         result = self.func(*args, **kwargs)
@@ -287,7 +300,7 @@ class LazyDispatcher:
 
         def _check(req_tuple: tuple[str, tuple[int, ...]]) -> bool:
             ns, req_v = req_tuple
-            return runtime.rho._check_version(req_v, namespace=ns) is True
+            return env._check_version(req_v, namespace=ns) is True
 
         valid_impls = []
         for p_since, p_until, impl_func in parsed_impls:
@@ -304,7 +317,7 @@ class LazyDispatcher:
             return _invoke(default_impl)
 
         raise NotImplementedError(
-            f"No implementation found for macro '{self.__name__}' for versions: {runtime.rho.versions}."
+            f"No implementation found for macro '{self.__name__}' for versions: {env.versions}."
         )
 
 
