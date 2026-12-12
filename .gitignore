@@ -9,6 +9,7 @@ _test*
 
 .beet_cache/
 beet.*
+spyglass.json
 
 .github/cache
 

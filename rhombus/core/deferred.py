@@ -1,5 +1,5 @@
 __all__ = [
-    "RhombusASTNode",
+    "Deferred",
     "LazyDispatcher",
     "register_implementation",
     "has_implementation_registrations",
@@ -23,8 +23,8 @@ from rhombus.core.utils import make_hashable
 from rhombus import runtime
 
 
-class RhombusASTNode[T]:
-    """The **`RhombusASTNode`** type is a wrapper for producing values in a lazy manner.
+class Deferred[T]:
+    """The **`Deferred`** type is a wrapper for producing values in a lazy manner.
     """
     _value: T | EllipsisType = ... # we use this for some cases where the result is effectively known to ensure proper comparability
     
@@ -48,8 +48,8 @@ class RhombusASTNode[T]:
         cls,
         fabric: Callable[[], T],
         repr: Optional[Callable[[Self], str]] = None,
-    ) -> "RhombusASTNode[T]":
-        """Creates a `RhombusASTNode` that lazily produces a value from a fabric."""
+    ) -> "Deferred[T]":
+        """Creates a `Deferred` that lazily produces a value from a fabric."""
 
         target_cls = cls
         if getattr(cls, "__parameters__", None):
@@ -77,13 +77,13 @@ class RhombusASTNode[T]:
 
 
     @classmethod
-    def value[T](cls, val: T) -> "RhombusASTNode[T]":
-        """Creates a `RhombusASTNode` that simply contains a value while no lazy execution is needed."""
+    def value[T](cls, val: T) -> "Deferred[T]":
+        """Creates a `Deferred` that simply contains a value while no lazy execution is needed."""
 
         def identity():
             return val
 
-        repr: Callable[[RhombusASTNode], str] = (
+        repr: Callable[[Deferred], str] = (
             lambda n: val.__repr__()
         )
         node = cls.defer(identity, repr=repr)
@@ -108,7 +108,7 @@ class RhombusASTNode[T]:
                 return ret
 
     def __eq__(self, other: Any) -> bool:
-        if not isinstance(other, RhombusASTNode):
+        if not isinstance(other, Deferred):
             return False
         if self._value is not ... and other._value is not ...:
             return self._value == other._value
@@ -153,7 +153,7 @@ class RhombusASTNode[T]:
             if node_id in memo:
                 return memo[node_id]
 
-            if isinstance(node, RhombusASTNode):
+            if isinstance(node, Deferred):
                 res = node.build()
                 memo[node_id] = res
                 return res
@@ -227,7 +227,7 @@ class LazyDispatcher:
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         self.__signature__.bind(*args, **kwargs)
-        return RhombusASTNode(
+        return Deferred(
             dispatcher=self,
             args=args,
             kwargs=kwargs,

@@ -16,6 +16,7 @@ For more information on how to use environments see
 FROM_CONTEXT: Final = object()
 """Typing sentinel to denote that a value will be adopted from the environment."""
 
+# TODO: Can we remove this and handle it manually instead?
 def datapack_handler[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     """Decorator that handles the 'dp' parameter for datapack contexts.
     If 'dp' is FROM_CONTEXT, it injects the current env.datapack.

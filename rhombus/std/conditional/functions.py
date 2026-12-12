@@ -27,11 +27,11 @@ def range_choice(
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#range_choice)
     """
     return vt.range_choice(
-        input.build(),
-        min_inclusive,
-        max_exclusive,
-        when_in_range.build(),
-        when_out_of_range.build(),
+        input=input.build(),
+        min_inclusive=min_inclusive,
+        max_exclusive=max_exclusive,
+        when_in_range=when_in_range.build(),
+        when_out_of_range=when_out_of_range.build(),
     )
 
 

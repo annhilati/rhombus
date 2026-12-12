@@ -5,10 +5,7 @@ import dataclasses
 import copy
 
 from rhombus.core.node import DatapackNode
-from rhombus.core.utils import (
-    BeetFile,
-    annotated_fields,
-)
+from rhombus.core.utils import BeetFile, annotated_fields
 from rhombus import runtime
 
 

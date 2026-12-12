@@ -5,7 +5,7 @@ import dataclasses
 import sys
 
 from rhombus.core.models import DatapackNode, DensityFunction, Reference, constant, walk
-from rhombus.core.abstract import RhombusASTNode
+from rhombus.core.deferred import Deferred
 from rhombus.engine.analysis import count_node_values
 from rhombus.engine.utils import (
     TRUE_CACHES,
@@ -299,14 +299,14 @@ class Conditions:
 
     @staticmethod
     def is_one_of(
-        target_nodes: Iterable[Density | DatapackNode | RhombusASTNode[DensityFunction]],
+        target_nodes: Iterable[Density | DatapackNode | Deferred[DensityFunction]],
     ) -> Callable[[DensityFunction, dict[DatapackNode, int]], bool]:
         """Applies if the node is one of the specified target nodes."""
         targets = []
         for n in target_nodes:
             if isinstance(n, Density):
                 targets.append(n.build())
-            elif isinstance(n, RhombusASTNode):
+            elif isinstance(n, Deferred):
                 targets.append(n.build())
             else:
                 targets.append(n)

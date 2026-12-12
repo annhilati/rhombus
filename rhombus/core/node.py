@@ -210,8 +210,8 @@ class NodeDataclassTransformer(type):
                             from rhombus.runtime import rho
                             expected_type = meta.get_appropriate_type(rho, expected_type)
 
-                        from rhombus.core.abstract import RhombusASTNode
-                        if not isinstance(val, RhombusASTNode) and not check_type(val, expected_type):
+                        from rhombus.core.deferred import Deferred
+                        if not isinstance(val, Deferred) and not check_type(val, expected_type):
                             warnings.warn(f"Type mismatch in '{self.__class__.__name__}.{field.name}': Expected {expected_type}, got {type(val).__name__} ({val!r})")
 
                     # Freeze the node value (e.g. lists/dicts) to ensure immutability

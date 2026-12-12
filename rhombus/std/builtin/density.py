@@ -1,21 +1,24 @@
 __all__ = ["Density", "AnyDensity"]
 
-from typing import Any, Self, Literal, overload
+from typing import Any, Self, Literal, overload, TYPE_CHECKING
 import dataclasses
 import re
 
 import beet
 import beet.contrib.worldgen as beet_worldgen
 
-from rhombus.core.abstract import RhombusASTNode
+from rhombus.core.deferred import Deferred
 from rhombus.core.models import DensityFunction, constant, Reference
 from rhombus.core.utils import JSONDict
 from rhombus.std.builtin.rhombus_object import RhombusObject
 from rhombus import runtime
 
 
-type AnyDensity = Density | RhombusASTNode[DensityFunction] | DensityFunction | float | int | str
+type AnyDensity = Density | Deferred[DensityFunction] | DensityFunction | float | int | str
 "Type for denoting that any straightforward shorthand for a density function value can be used."
+
+if TYPE_CHECKING:
+    from rhombus.std.conditional.fluent import Condition
 
 
 @dataclasses.dataclass(frozen=False)
@@ -26,7 +29,7 @@ class Density(RhombusObject):
     Primitive density values can be constructed from various types:
     - literal numbers for constant values,
     - strings for references,
-    - other `Density`, `DensityFunction` or `RhombusASTNode` objects.
+    - other `Density`, `DensityFunction` or `Deferred[DensityFunction]` objects.
 
     To create a `Density` object from a dictionary, use `~.from_dict()` instead
     of the constructor.
@@ -42,7 +45,7 @@ class Density(RhombusObject):
     density function tree. To partition without naming use `Density.partitioned()`.
     """
 
-    AST: RhombusASTNode[DensityFunction]
+    AST: Deferred[DensityFunction]
     "The abstract syntax tree of macros of the density."
 
 
@@ -51,20 +54,20 @@ class Density(RhombusObject):
         if isinstance(v, Density):
             self.AST = v.AST
 
-        elif isinstance(v, RhombusASTNode):
+        elif isinstance(v, Deferred):
             self.AST = v
 
         elif isinstance(v, DensityFunction):
-            self.AST = RhombusASTNode.value(v)
+            self.AST = Deferred.value(v)
 
         elif isinstance(v, (int, float)):
-            self.AST = RhombusASTNode.value(constant(float(v)))
+            self.AST = Deferred.value(constant(float(v)))
     
         elif isinstance(v, str):
             if ":" not in v:
                 v = "minecraft:" + v
 
-            self.AST = RhombusASTNode.value(Reference.deserialize_inline(v))
+            self.AST = Deferred.value(Reference.deserialize_inline(v))
             # Reference deserialization automatically resolves the reference if possible
     
         else:
@@ -93,7 +96,7 @@ class Density(RhombusObject):
             df_build = engine.unwrap_nested_references(df_build)
             return Reference(identifier, definition=df_build)
 
-        def repr(node: RhombusASTNode[Reference]) -> str:
+        def repr(node: Deferred[Reference]) -> str:
             val = getattr(self.AST, "_value", None)
             if isinstance(val, constant):
                 return f"Density({val.value!r}).named(\"{identifier}\")"
@@ -114,7 +117,7 @@ class Density(RhombusObject):
 
             return f"{self!r}.named(\"{identifier}\")"
 
-        return Density(RhombusASTNode.defer(build_reference, repr=repr))
+        return Density(Deferred.defer(build_reference, repr=repr))
 
 
     @classmethod
@@ -128,7 +131,7 @@ class Density(RhombusObject):
             df_build = engine.unwrap_nested_references(df_build)
             return Reference(engine.generate_identifier(df_build.serialize_toplevel()), definition=df_build)
 
-        return Density(RhombusASTNode.defer(build_partitioned, repr=lambda n: value.__repr__()))
+        return Density(Deferred.defer(build_partitioned, repr=lambda n: value.__repr__()))
 
 
     @classmethod
@@ -141,7 +144,7 @@ class Density(RhombusObject):
             return DensityFunction.deserialize_toplevel(dict)
 
         return Density(
-            RhombusASTNode.defer(
+            Deferred.defer(
                 lambda: _deserialize(dp=active_dp if active_dp is not None else runtime.rho.datapack)
             )
         )
@@ -343,7 +346,7 @@ class Density(RhombusObject):
 
     # ======// Logical Magic //===================================================================//
 
-    def __eq__(self, other):
+    def __eq__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
         cond = when(self).equals(other)
         
@@ -355,7 +358,7 @@ class Density(RhombusObject):
         object.__setattr__(cond, "_truthy_eval_fallback", _fallback)
         return cond
 
-    def __ne__(self, other):
+    def __ne__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
         cond = when(self).unequals(other)
         
@@ -367,18 +370,18 @@ class Density(RhombusObject):
         object.__setattr__(cond, "_truthy_eval_fallback", _fallback)
         return cond
 
-    def __gt__(self, other):
+    def __gt__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
         return when(self).greater(other)
 
-    def __lt__(self, other):
+    def __lt__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
         return when(self).less(other)
 
-    def __ge__(self, other):
+    def __ge__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
         return when(self).atleast(other)
 
-    def __le__(self, other):
+    def __le__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
         return when(self).atmost(other)

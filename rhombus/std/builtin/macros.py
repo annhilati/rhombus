@@ -17,7 +17,7 @@ import inspect
 import functools
 import sys
 
-from rhombus.core.abstract import RhombusASTNode, LazyDispatcher, register_implementation, has_implementation_registrations
+from rhombus.core.deferred import Deferred, LazyDispatcher, register_implementation, has_implementation_registrations
 from rhombus.core.environment import DatapackVersion, VersionString, VersionTuple
 from rhombus.core.utils import Annotation, Decorator
 from rhombus.std.builtin.density import Density, AnyDensity
@@ -161,17 +161,17 @@ def _coerce_node(res: Density | AnyDensity):
 def macro[**P](
     func: Callable[P, Any],
     *,
-    repr: Callable[[RhombusASTNode], str] | None = None,
+    repr: Callable[[Deferred], str] | None = None,
 ) -> Callable[P, Density]: ...
 @overload
 def macro[**P](
     *,
-    repr: Callable[[RhombusASTNode], str] | None = None,
+    repr: Callable[[Deferred], str] | None = None,
 ) -> Callable[[Callable[P, Any]], Callable[P, Density]]: ...
 def macro(
     func: Callable | None = None,
     *,
-    repr: Callable[[RhombusASTNode], str] | None = None
+    repr: Callable[[Deferred], str] | None = None
 ) -> Callable:
     """The **`macro`** decorator allows functions to use special behaviour beneficial
     for writing density functions:

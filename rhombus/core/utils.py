@@ -69,8 +69,9 @@ def check_type(value: Any, annotation: Annotation) -> bool:
     if annotation is typing.Any:
         return True
 
-    from rhombus.core.abstract import RhombusASTNode
-    if isinstance(value, RhombusASTNode):
+    # allow unresolved nodes to remain so temporarily 
+    from rhombus.core.deferred import Deferred
+    if isinstance(value, Deferred):
         return True
         
     origin = typing.get_origin(annotation)

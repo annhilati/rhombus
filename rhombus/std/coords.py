@@ -183,7 +183,7 @@ def x() -> Density:
         return _unicoords.coord_component(
             shift_x=0.99,
             shift_z=1.01,
-            quad_shift_x=0.9821958456973294,
+            quad_shift_x=0.9821958456973294, # reciprocal of NormalNoise.INPUT_FACTOR
             quad_shift_z=0,
         )
         
@@ -247,7 +247,7 @@ def z() -> Density:
             shift_x=1.01,
             shift_z=0.99,
             quad_shift_x=0,
-            quad_shift_z=0.9821958456973294,
+            quad_shift_z=0.9821958456973294, # reciprocal of NormalNoise.INPUT_FACTOR
         )
 
     @implementation

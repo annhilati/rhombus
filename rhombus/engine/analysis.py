@@ -64,7 +64,7 @@ def count_node_values(node: DatapackNode) -> dict[DatapackNode, int]:
     """
 
     if not isinstance(node, DatapackNode):
-        raise TypeError("Expected RhombusASTNode instance")
+        raise TypeError("Expected Deferred instance")
 
     counts: dict[DatapackNode, int] = {}
     for n in walk(node):

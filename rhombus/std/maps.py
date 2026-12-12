@@ -1,6 +1,6 @@
 """Macros for working with 2-dimensional density functions."""
 
-__all__ = ["extrude_heightmap", "flatten"]
+__all__ = ["flatten", "extrude_heightmap"]
 
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation

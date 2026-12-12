@@ -45,7 +45,7 @@ class DensityFunction(DatapackNode):
 
         return {"type": type_id} | super().serialize_toplevel()
 
-    # serialize_inline() is inherited from RhombusASTNode
+    # serialize_inline() is inherited from DatapackNode
 
     @classmethod
     def deserialize_toplevel(cls, data: JSONDict | float | int) -> Self:
