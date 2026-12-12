@@ -44,12 +44,12 @@ class Deferred[T]:
         self._cached_node: Any = ...
 
     @classmethod
-    def defer[T](
+    def fabricate[T](
         cls,
         fabric: Callable[[], T],
         repr: Optional[Callable[[Self], str]] = None,
     ) -> "Deferred[T]":
-        """Creates a `Deferred` that lazily produces a value from a fabric."""
+        """Creates a `Deferred` that lazily produces a value from a factory."""
 
         target_cls = cls
         if getattr(cls, "__parameters__", None):
@@ -86,7 +86,7 @@ class Deferred[T]:
         repr: Callable[[Deferred], str] = (
             lambda n: val.__repr__()
         )
-        node = cls.defer(identity, repr=repr)
+        node = cls.fabricate(identity, repr=repr)
         node._value = val
         return node
 

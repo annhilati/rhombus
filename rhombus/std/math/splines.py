@@ -111,12 +111,12 @@ def spline_points_to_cubics(
     Returns the coefficients of the segments of a hermite spline based of spline points.
 
     Parameters:
-        shifted (bool): Whether to shift the segment functions with its coordinates shifted to its begin.<br>
-            If False returns the coefficients for the function as if it was globally plotted, but domain restricted.<br>
-            If True, returns (a, b, c, d) for `s(x) = a + b*(x-x_i) + c*(x-x_i)^2 + d*(x-x_i)^3`.<br>
+        shifted (bool): Whether to shift the segment functions with its coordinates shifted to its begin.
+            If False returns the coefficients for the function as if it was globally plotted, but domain restricted.
+            If True, returns (a, b, c, d) for `s(x) = a + b*(x-x_i) + c*(x-x_i)^2 + d*(x-x_i)^3`.
 
     Returns:
-        out (list[(float, float, float, float)]): A list of coefficients of cubic polynomials.<br>
+        out (list[(float, float, float, float)]): A list of coefficients of cubic polynomials.
             The i-th polynomial corresponds to the segment between the i-th and the i+1-th point (after being sorted).
     """
 

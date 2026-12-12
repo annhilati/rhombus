@@ -415,19 +415,58 @@ def render_module_functions(obj: Module) -> str:
     """
 
 
+def is_dataclass_like(obj: Class) -> bool:
+    target = getattr(obj, "final_target", obj)
+    classes_to_check = [target]
+    try:
+        classes_to_check.extend(target.mro())
+    except Exception:
+        pass
+    for cls in classes_to_check:
+        if "dataclass" in (getattr(cls, "labels", None) or set()):
+            return True
+        if any(
+            "dataclass" in str(getattr(dec, "value", dec))
+            for dec in getattr(cls, "decorators", [])
+        ):
+            return True
+        if getattr(cls, "name", None) == "DatapackNode":
+            return True
+    return False
+
+
 def format_class_signature(obj: Class) -> str:
+    target = getattr(obj, "final_target", obj)
     parts = []
-    for dec in getattr(obj, "decorators", []):
+    for dec in getattr(target, "decorators", []):
         val = getattr(dec, "value", dec)
         parts.append(f"@{val}")
 
-    bases = [str(b) for b in getattr(obj, "bases", [])]
+    bases = [str(b) for b in getattr(target, "bases", [])]
     bases = [b for b in bases if b != "object"]
     bases_str = f"({', '.join(bases)})" if bases else ""
 
-    type_params = format_type_parameters(obj)
+    type_params = format_type_parameters(target)
 
-    parts.append(f"class {obj.name}{type_params}{bases_str}: ...")
+    fields: list[str] = []
+    if is_dataclass_like(target):
+        for m in target.all_members.values():
+            if m.name.startswith("_") or not safe_is_type(m, "is_attribute"):
+                continue
+            if getattr(m, "is_alias", False) and not getattr(m, "inherited", False) and not getattr(m, "is_exported", False):
+                continue
+            labels = getattr(m, "labels", None) or set()
+            if m.annotation and "instance-attribute" in labels and not m.name.isupper():
+                field_line = f"    {m.name}: {m.annotation}"
+                if m.value:
+                    field_line += f" = {m.value}"
+                fields.append(field_line)
+
+    if fields:
+        parts.append(f"class {obj.name}{type_params}{bases_str}:")
+        parts.extend(fields)
+    else:
+        parts.append(f"class {obj.name}{type_params}{bases_str}: ...")
 
     sig = format_python_code("\n".join(parts))
     return f"```python\n{sig}\n```\n"

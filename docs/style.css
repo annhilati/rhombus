@@ -1,9 +1,23 @@
 :root  > * {
     --md-primary-fg-color: #734DFF;
     --md-accent-fg-color: #8366ea;
-    --md-typeset-color: hsl(60, 0%, 86%);
+    --md-typeset-color: hsl(60, 0%, 93%);
     --md-code-bg-color: hsl(228, 17%, 6%);
     --md-default-bg-color: hsl(225, 15%, 5%);
+
+    /* Code highlighting (aligned with VS Code Python theme) */
+    --md-code-hl-string-color: #e6b96d;
+    --md-code-hl-special-color: #db756a;
+    --md-code-hl-number-color: #badeff;
+    --md-code-hl-constant-color: #4ebb81;
+    --md-code-hl-keyword-color: #d36cca;
+    --md-code-hl-function-color: #ebebad;
+    --md-code-hl-comment-color: #818080;
+    --md-code-hl-variable-color: var(--md-code-fg-color);
+    --md-code-hl-name-color: var(--md-code-fg-color);
+    --md-code-hl-operator-color: #e0e0e0;
+    --md-code-hl-punctuation-color: #D4D4D4;
+    --md-code-hl-generic-color: #9dbdee;
 }
 
 .md-content {
@@ -19,7 +33,10 @@
     margin-bottom: 1.5rem;
 }
 
-.md-typeset h1 { font-size: 2.2em }
+.md-typeset h1 {
+    font-size: 2.2em;
+    margin-bottom: 0.94em;
+}
 
 p > code, td > code {
     --md-code-fg-color: hsla(274, 72%, 69%, 0.954);
@@ -70,4 +87,78 @@ html {
 .grid.cards > ul > li:hover {
     border: .05rem solid var(--md-default-fg-color--lightest) !important;
     box-shadow: none;
+}
+
+/* Fine-grained Python / Pygments token overrides */
+.highlight .kn {
+    color: #dd72cd;
+    font-weight: bold;
+}
+
+.highlight .kd,
+.highlight .kt,
+.highlight .nd {
+    color: #6bfffd;
+    font-weight: bold;
+}
+
+.highlight .kc {
+    color: #4ebb81;
+    font-weight: bold;
+}
+
+.highlight .nc,
+.highlight .ne {
+    color: #4ebb81;
+}
+
+.highlight .nn {
+    color: #4ebb81;
+    font-style: italic;
+}
+
+.highlight .nf,
+.highlight .fm {
+    color: #ebebad;
+}
+
+.highlight .bp {
+    color: var(--md-code-fg-color);
+    font-style: italic;
+}
+
+.highlight .ow {
+    color: #ebebad;
+}
+
+.md-typeset .tabbed-labels > label .twemoji {
+    margin-right: 0.35em;
+}
+
+@media screen and (max-width: 59.984375em) {
+    :root > * {
+        --md-default-bg-color: hsl(225, 15%, 9%);
+    }
+
+    .md-main__inner {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    .md-content {
+        border-radius: 0;
+    }
+}
+
+@media screen and (max-width: 44.984375em) {
+    .md-content__inner > pre,
+    .md-content__inner > .highlight {
+        margin: 1em -.35rem;
+    }
+
+    .md-content__inner > pre code,
+    .md-content__inner > .highlight > pre > code,
+    .md-content__inner > .highlight > .highlighttable > tbody > tr > .code > div > pre > code {
+        border-radius: 6px;
+    }
 }

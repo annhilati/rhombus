@@ -23,7 +23,9 @@ dependencies = [
 dev = [
   "pytest>=9.2",
   "pytest-spec>=6.1.0",
-  "hatchling>=1.33"
+  "hatchling>=1.33",
+  "zensical==0.1.6",
+  "griffe>=2.4.1"
 ]
 
 [project.urls]

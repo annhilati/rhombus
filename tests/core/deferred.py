@@ -5,7 +5,7 @@ def test_defer_parametrization():
     def typed_func() -> int:
         return 42
 
-    node = Deferred.defer(typed_func)
+    node = Deferred.fabricate(typed_func)
     assert node.return_type is int
     assert getattr(node, "__orig_class__", None) == Deferred[int]
     assert node.build() == 42
@@ -13,7 +13,7 @@ def test_defer_parametrization():
     def untyped_func():
         return "hello"
 
-    untyped_node = Deferred.defer(untyped_func)
+    untyped_node = Deferred.fabricate(untyped_func)
     assert untyped_node.build() == "hello"
 
 
@@ -25,7 +25,7 @@ def test_deferred_cache_key():
         calls += 1
         return calls
 
-    node = Deferred.defer(compute)
+    node = Deferred.fabricate(compute)
     assert node.build(cache_key="v1") == 1
     assert node.build(cache_key="v1") == 1
     assert node.build(cache_key="v2") == 2

@@ -117,7 +117,7 @@ class Density(RhombusObject):
 
             return f"{self!r}.named(\"{identifier}\")"
 
-        return Density(Deferred.defer(build_reference, repr=repr))
+        return Density(Deferred.fabricate(build_reference, repr=repr))
 
 
     @classmethod
@@ -131,7 +131,7 @@ class Density(RhombusObject):
             df_build = engine.unwrap_nested_references(df_build)
             return Reference(engine.generate_identifier(df_build.serialize_toplevel()), definition=df_build)
 
-        return Density(Deferred.defer(build_partitioned, repr=lambda n: value.__repr__()))
+        return Density(Deferred.fabricate(build_partitioned, repr=lambda n: value.__repr__()))
 
 
     @classmethod
@@ -144,7 +144,7 @@ class Density(RhombusObject):
             return DensityFunction.deserialize_toplevel(dict)
 
         return Density(
-            Deferred.defer(
+            Deferred.fabricate(
                 lambda: _deserialize(dp=active_dp if active_dp is not None else runtime.rho.datapack)
             )
         )
