@@ -1,33 +1,12 @@
 import dataclasses
 
-from rhombus.core.node import transform
-
 from . import models
-from .models import MaterialRule, MaterialCondition
+from .models import MaterialCondition
 from .material import Material
-
-
-class _Marker(MaterialRule):
-    pass
-
-_MARKER = _Marker()
 
 
 @dataclasses.dataclass
 class Condition:
-
-    AST: MaterialRule
-
-    # def __init__(self, v: Condition | MaterialRule | MaterialCondition):
-    #     if isinstance(v, Condition):
-    #         self.AST = v.AST
-    #     elif isinstance(v, MaterialCondition):
-    #         self.AST = models.condition(if_true=v, then_run=_MARKER)
-    #     elif isinstance(v, MaterialRule):
-    #         self.AST = v
-    #     else:
-    #         raise TypeError
-
 
     def then(self, material: Material | str) -> Material:
         raise NotImplementedError
@@ -38,42 +17,21 @@ class Condition:
         ...
 
 
-    # def __and__(self, other):
-    #     if not isinstance(other, Condition):
-    #         raise TypeError
-    #     return Condition(models.condition(
-    #         if_true=self.AST,
-    #         then_run=models.condition(
-    #             if_true=other.AST,
-    #             then_run=_MARKER
-    #         )
-    #     ))
+    def __and__(self, other):
+        if not isinstance(other, Condition):
+            raise TypeError
+        return AndCondition([self, other])
+    
+    def __or__(self, other):
+        if not isinstance(other, Condition):
+            raise TypeError
+        return OrCondition([self, other])
+    
+    def __invert__(self):
+        if isinstance(self, NotCondition):
+            return self.condition
+        return NotCondition(self)
 
-    # def __or__(self, other):
-    #     if not isinstance(other, Condition):
-    #         raise TypeError
-    #     if isinstance(self.AST, models.sequence):
-    #         if isinstance(other.AST, models.sequence):
-    #             return Condition(models.sequence([
-    #                 *self.AST.sequence,
-    #                 *other.AST.sequence
-    #             ]))
-    #         return Condition(models.sequence([
-    #             *self.AST.sequence,
-    #             other.AST
-    #         ]))
-    #     if isinstance(other.AST, models.sequence):
-    #         return Condition(models.sequence([
-    #             *other.AST.sequence,
-    #             self.AST
-    #         ]))
-    #     return Condition(models.sequence([
-    #         self.AST,
-    #         other.AST
-    #     ]))
-
-    # def __not__(self):
-    #     ...
 
 
 @dataclasses.dataclass
@@ -83,7 +41,6 @@ class SimpleCondition(Condition):
 
     def then(self, material: Material | str) -> Material:
         material = Material(material)
-        # transform(self.AST, lambda node: material.AST if node is _MARKER else node)
         return Material(
             models.condition(if_true=self.condition, then_run=material.AST)
         )
@@ -95,12 +52,10 @@ class AndCondition(Condition):
     conditions: list[Condition]
 
     def then(self, material: Material | str) -> Material:
-        material = Material(material)
-        it = iter(reversed(self.conditions))
-        out = models.condition(if_true=next(it), then_run=material.AST)
-        while it:
-            out = models.condition(if_true=next(it), then_run=out)
-        return Material(out)
+        out = Material(material)
+        for cond in reversed(self.conditions):
+            out = cond.then(out)
+        return out
 
 
 
@@ -111,13 +66,35 @@ class OrCondition(Condition):
 
     def then(self, material: Material | str) -> Material:
         material = Material(material)
-        return Material(models.sequence([models.condition(if_true=c, then_run=material.AST) for c in self.conditions]))
+        return Material(models.sequence([c.then(material).AST for c in self.conditions]))
 
 
 @dataclasses.dataclass
 class NotCondition(Condition):
 
     condition: Condition
+    
+    def then(self, material: Material | str) -> Material:
+        material = Material(material)
+
+        match self.condition:
+            case SimpleCondition(c):
+                inner = c.invert if isinstance(c, models.Not) else models.Not(c)
+                return Material(models.condition(if_true=inner, then_run=material.AST))
+
+            case NotCondition(inner_cond):
+                return inner_cond.then(material)
+
+            case AndCondition(conds):
+                # ¬(A ∧ B) == (¬A) ∨ (¬B)
+                return OrCondition([NotCondition(c) for c in conds]).then(material)
+
+            case OrCondition(conds):
+                # ¬(A ∨ B) == (¬A) ∧ (¬B)
+                return AndCondition([NotCondition(c) for c in conds]).then(material)
+
+            case _:
+                raise TypeError(f"Cannot invert condition of type {type(self.condition).__name__}")
 
 
 def OR(c1: Condition, c2: Condition) -> Condition:

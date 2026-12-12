@@ -93,7 +93,7 @@ class noise_threshold(MaterialCondition):
     min_threshold: float
     max_threshold: float
     is_3d: bool = field(added_with=105)
-      
+
     
 class Not(MaterialCondition):
     type: ClassVar[str] = "minecraft:not"
@@ -117,7 +117,7 @@ class temperature(MaterialCondition):
     
     
 class vertical_gradient(MaterialCondition):
-    type: ClassVar[str] = "minecraft:temperature"
+    type: ClassVar[str] = "minecraft:vertical_gradient"
     random_name: str
     true_at_and_below: VerticalAnchor
     false_at_and_above: VerticalAnchor
