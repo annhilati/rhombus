@@ -1,7 +1,7 @@
 """Macros for reconstructing the coordinates of the block being evaluated.
 
 The techniques used here were invented by *Uni* aka. *unnecessarymb*.<br>
-An original JSON-implementation can be seen [here](https://github.com/klinbee/One-Island/tree/main/One_Survival_Island/data/one_island/worldgen/density_function/coord).
+An original JSON-implementation can be seen [here](https://github.com/klinbee/One-Island/tree/main/src/one_survival_island/data/one_island/worldgen/density_function/coord).
 
 ---
 

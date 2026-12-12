@@ -203,8 +203,8 @@ def macro(
     ```
     """
     def decorator(f: Callable) -> Callable:
-        from rhombus.std.conditional.ast_parser import transform_ast # avoid circular import
-        f_transformed = transform_ast(f)
+        from rhombus.std.conditional.ast_parser import transform_conditional_ast # avoid circular import
+        f_transformed = transform_conditional_ast(f)
         process_args, f_resolved, sig = _create_argument_processor(f_transformed)
         
         @functools.wraps(f)

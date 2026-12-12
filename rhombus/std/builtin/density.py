@@ -117,7 +117,6 @@ class Density(RhombusObject):
         return Density(RhombusASTNode.defer(build_reference, repr=repr))
 
 
-    # TODO: make this an instance method?
     @classmethod
     def partitioned(cls, value: AnyDensity) -> Density:
         """Creates a new `Density` object which value will be compiled to a separate file.
@@ -171,6 +170,7 @@ class Density(RhombusObject):
         return Density.from_dict(file.data)
 
 
+    # Remove this from this scope?
     # This is basically just a helper for autocompletion
     type NoiseRouter = Literal[
         "barrier",
@@ -234,7 +234,7 @@ class Density(RhombusObject):
     # ======// Processing //=====================================================================//
 
     def build(self) -> DensityFunction:
-        """Builds a `DensityFunction` data model from the `Density` object."""
+        """Builds the `DensityFunction` data model from the `Density` object."""
         return self.AST.build()
 
 

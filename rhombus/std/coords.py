@@ -23,9 +23,7 @@ from rhombus.library.vanilla.types import VerticalAnchor
 from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
-from rhombus.std import math
-
-from rhombus.std._implementations import unicoords
+from rhombus.std import math, _unicoords
 
 _coord_limit = 30 * 10**6
 _gradient_value_limit = vt.literal_number_limit
@@ -182,7 +180,7 @@ def x() -> Density:
     """Returns the X-coordinate of the current block."""
     @implementation(until=113)
     def x():
-        return unicoords.coord_component(
+        return _unicoords.coord_component(
             shift_x=0.99,
             shift_z=1.01,
             quad_shift_x=0.9821958456973294,
@@ -245,7 +243,7 @@ def z() -> Density:
     """Returns the Z-coordinate of the current block."""
     @implementation(until=113)
     def z():
-        return unicoords.coord_component(
+        return _unicoords.coord_component(
             shift_x=1.01,
             shift_z=0.99,
             quad_shift_x=0,
