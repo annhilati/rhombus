@@ -25,9 +25,9 @@ nav = [
         "devs/brand.md",
         "devs/guide.md",
         "devs/preview_endpoints.md",
-        {"Adding Mod Support" = [
-            "devs/abstraction.md",
-        ]},
+        # {"Adding Mod Support" = [
+        #     "devs/abstraction.md",
+        # ]},
     ]}
 ]
 extra_css = ["style.css"]

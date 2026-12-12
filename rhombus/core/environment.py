@@ -7,7 +7,7 @@ __all__ = [
     "parse_version_specifier"
 ]
 
-from typing import TYPE_CHECKING, Callable, Any, Optional, Protocol, overload
+from typing import Callable, Any, Optional, Protocol, overload, TYPE_CHECKING
 import types
 import importlib.resources
 import dataclasses

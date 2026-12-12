@@ -17,4 +17,4 @@ from rhombus.std import (
 
 # Convenience
 from rhombus.std.builtin.density import Density, AnyDensity
-from rhombus.std.builtin.macros import macro
+from rhombus.std.builtin.macros import macro, implementation

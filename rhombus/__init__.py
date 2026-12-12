@@ -3,7 +3,7 @@
 [Documentation](https://annhilati.github.io/rhombus) •
 [GitHub](https://github.com/annhilati/rhombus)
 
-It is recomment to import `*` from this module and from other module only
+It is recommended to import `*` from this module and from other module only
 specific symbols to be able to make the most of the DSL experience. Note
 that some builtin symbols from Python might be overwritten. To get them
 back, you can import from `builtins` like with this idiom:

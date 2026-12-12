@@ -17,8 +17,6 @@ class DatapackResource(DatapackNode):
     in the abstract syntax tree of Rhombus that resemble files that are provided
     by a datapack and cannot be defined inside of a density function, but must be
     referenced.
-
-    [Rhombus Documentation Reference](https://annhilati.github.io/rhombus/devs/abstraction/)
     """
 
     fileclass: ClassVar[type[BeetFile]]

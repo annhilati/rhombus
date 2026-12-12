@@ -78,7 +78,7 @@ class RhombusASTNode[T]:
 
     @classmethod
     def value[T](cls, val: T) -> "RhombusASTNode[T]":
-        """Creates a `RhombusASTNode` that simply contains a value when no lazy execution is needed."""
+        """Creates a `RhombusASTNode` that simply contains a value while no lazy execution is needed."""
 
         def identity():
             return val

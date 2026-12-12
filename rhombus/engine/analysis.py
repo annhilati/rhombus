@@ -2,10 +2,6 @@ __all__ = [
     "count_node_values",
     "analyze_complexity",
     "DensityFunctionComplexityInfo",
-    "DensityFunctionStats",
-    "DatapackResourceStats",
-    "ResourceTypeStats",
-    "NodeGroupStats",
 ]
 
 from typing import Any
