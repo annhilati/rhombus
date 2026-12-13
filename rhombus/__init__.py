@@ -35,3 +35,7 @@ def _warn(message, category, filename, lineno, file=None, line=None):
     print(f"[bold #dc9650]Rhombus Warning\n╰─×[/] {_escape(str(message))}\n")
 
 _warnings.showwarning = _warn
+
+from rhombus.core.syntax import install_syntax_hook as _install_syntax_hook, rewrite_main_if_needed as _rewrite_main_if_needed
+_install_syntax_hook()
+_rewrite_main_if_needed()

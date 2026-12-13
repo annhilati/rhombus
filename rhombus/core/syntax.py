@@ -1,20 +1,34 @@
 from typing import Callable, Any
 from collections.abc import Callable, Mapping
 import ast
+import importlib.abc
+import importlib.machinery
+import importlib.util
 import inspect
+import os
+import sys
 import textwrap
+import types
 import warnings
 
 
 class ConditionalTransformer(ast.NodeTransformer):
-    def __init__(self):
+    def __init__(self, *, strip_root_decorator: bool = True):
         self.counter = 0
         self.root_visited = False
+        self.strip_root_decorator = strip_root_decorator
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> Any:
         if not self.root_visited:
             self.root_visited = True
-            node.decorator_list = []
+            if self.strip_root_decorator:
+                node.decorator_list = []
+        elif not self.strip_root_decorator:
+            # In module mode, leave @macro-decorated functions untouched so @macro transforms them once
+            for dec in node.decorator_list:
+                dec_name = dec.id if isinstance(dec, ast.Name) else (dec.attr if isinstance(dec, ast.Attribute) else None)
+                if dec_name == "macro":
+                    return node
         self.generic_visit(node)
         return node
 
@@ -251,12 +265,13 @@ class ConditionalTransformer(ast.NodeTransformer):
             )
             nodes_to_return.append(assign_vars)
             
-        if_ret = ast.If(
-            test=ast.Name(id='_dsl_has_ret', ctx=ast.Load()),
-            body=[ast.Return(value=ast.Name(id='_dsl_ret', ctx=ast.Load()))],
-            orelse=[]
-        )
-        nodes_to_return.append(if_ret)
+        if finder.has_return:
+            if_ret = ast.If(
+                test=ast.Name(id='_dsl_has_ret', ctx=ast.Load()),
+                body=[ast.Return(value=ast.Name(id='_dsl_ret', ctx=ast.Load()))],
+                orelse=[]
+            )
+            nodes_to_return.append(if_ret)
         
         return nodes_to_return
 
@@ -384,12 +399,13 @@ class ConditionalTransformer(ast.NodeTransformer):
             )
             nodes_to_return.append(assign_vars)
             
-        if_ret = ast.If(
-            test=ast.Name(id='_dsl_has_ret', ctx=ast.Load()),
-            body=[ast.Return(value=ast.Name(id='_dsl_ret', ctx=ast.Load()))],
-            orelse=[]
-        )
-        nodes_to_return.append(if_ret)
+        if finder.has_return:
+            if_ret = ast.If(
+                test=ast.Name(id='_dsl_has_ret', ctx=ast.Load()),
+                body=[ast.Return(value=ast.Name(id='_dsl_ret', ctx=ast.Load()))],
+                orelse=[]
+            )
+            nodes_to_return.append(if_ret)
         
         return nodes_to_return
 
@@ -427,3 +443,186 @@ def transform_ast(func: Callable, *, helpers: Mapping[str, Any] | None = None) -
     if func.__name__ in local_ns:
         return local_ns[func.__name__]
     return func
+
+
+_syntax_helpers: dict[str, Any] = {}
+_hook_installed: bool = False
+_RHOMBUS_ROOT = os.path.normcase(os.path.abspath(os.path.dirname(os.path.dirname(__file__))))
+_STDLIB_ROOT = os.path.normcase(os.path.abspath(os.path.dirname(os.__file__)))
+
+
+def register_syntax_helpers(helpers: Mapping[str, Any]) -> None:
+    _syntax_helpers.update(helpers)
+
+
+def get_syntax_helpers() -> dict[str, Any]:
+    return dict(_syntax_helpers)
+
+
+def _is_user_python_file(filename: str | None) -> bool:
+    if not filename or not filename.endswith(".py"):
+        return False
+    norm = os.path.normcase(os.path.abspath(filename))
+    if norm.startswith(_RHOMBUS_ROOT + os.sep) or norm.startswith(_STDLIB_ROOT + os.sep):
+        return False
+    if f"{os.sep}site-packages{os.sep}" in norm or f"{os.sep}dist-packages{os.sep}" in norm:
+        return False
+    return os.path.isfile(filename)
+
+
+def _imports_rhombus(tree: ast.Module) -> bool:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(alias.name == "rhombus" or alias.name.startswith("rhombus.") for alias in node.names):
+                return True
+        elif isinstance(node, ast.ImportFrom):
+            if node.module and (node.module == "rhombus" or node.module.startswith("rhombus.")):
+                return True
+    return False
+
+
+def _has_syntax_candidates(tree: ast.Module, *, top_level_only: bool = False) -> bool:
+    def _is_candidate(n: ast.AST) -> bool:
+        if isinstance(n, (ast.If, ast.IfExp, ast.BoolOp, ast.With)):
+            return True
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
+            return True
+        if isinstance(n, ast.Compare):
+            if len(n.ops) > 1:
+                return True
+            if len(n.ops) == 1 and isinstance(n.comparators[0], ast.Name) and n.comparators[0].id == "NaN":
+                return True
+        return False
+
+    if not top_level_only:
+        return any(_is_candidate(n) for n in ast.walk(tree))
+
+    stack: list[ast.AST] = list(tree.body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if _is_candidate(node):
+            return True
+        stack.extend(ast.iter_child_nodes(node))
+    return False
+
+
+def compile_module_source(source: str, filename: str) -> types.CodeType | None:
+    try:
+        tree = ast.parse(source, filename=filename)
+    except SyntaxError:
+        return None
+
+    if not _imports_rhombus(tree) or not _has_syntax_candidates(tree, top_level_only=False):
+        return None
+
+    transformer = ConditionalTransformer(strip_root_decorator=False)
+    new_tree = transformer.visit(tree)
+    ast.fix_missing_locations(new_tree)
+    return compile(new_tree, filename=filename, mode="exec")
+
+
+class _RhombusSyntaxLoader(importlib.abc.Loader):
+    def __init__(self, wrapped_loader: importlib.abc.Loader, code: types.CodeType):
+        self.wrapped_loader = wrapped_loader
+        self.code = code
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> types.ModuleType | None:
+        if hasattr(self.wrapped_loader, "create_module"):
+            return self.wrapped_loader.create_module(spec)
+        return None
+
+    def exec_module(self, module: types.ModuleType) -> None:
+        module.__dict__.update(get_syntax_helpers())
+        module.__dict__["__rhombus_rewritten__"] = True
+        exec(self.code, module.__dict__)
+
+
+class _RhombusSyntaxFinder(importlib.abc.MetaPathFinder):
+    def __init__(self):
+        self._in_progress: set[str] = set()
+
+    def find_spec(self, fullname: str, path: Any, target: types.ModuleType | None = None):
+        if fullname in self._in_progress:
+            return None
+        if fullname == "rhombus" or fullname.startswith("rhombus."):
+            return None
+
+        self._in_progress.add(fullname)
+        try:
+            spec = importlib.machinery.PathFinder.find_spec(fullname, path, target)
+            if spec is None or spec.loader is None or not _is_user_python_file(spec.origin):
+                return None
+
+            try:
+                with open(spec.origin, "r", encoding="utf-8") as f:
+                    source = f.read()
+            except OSError:
+                return None
+
+            code = compile_module_source(source, spec.origin)
+            if code is None:
+                return None
+
+            spec.loader = _RhombusSyntaxLoader(spec.loader, code)
+            return spec
+        finally:
+            self._in_progress.discard(fullname)
+
+
+def install_syntax_hook() -> None:
+    global _hook_installed
+    if _hook_installed:
+        return
+    if not any(isinstance(f, _RhombusSyntaxFinder) for f in sys.meta_path):
+        sys.meta_path.insert(0, _RhombusSyntaxFinder())
+    _hook_installed = True
+
+
+def rewrite_main_if_needed() -> None:
+    if any(m in sys.modules for m in ("pytest", "unittest")):
+        return
+
+    main_mod = sys.modules.get("__main__")
+    if main_mod is None or main_mod.__dict__.get("__rhombus_rewritten__"):
+        return
+
+    filename = getattr(main_mod, "__file__", None)
+    if not _is_user_python_file(filename):
+        return
+
+    # Only re-exec if __main__ itself is currently executing this import at top level
+    is_main_frame = any(
+        frame_info.frame.f_globals is main_mod.__dict__
+        for frame_info in inspect.stack()
+    )
+    if not is_main_frame:
+        return
+
+    try:
+        with open(filename, "r", encoding="utf-8") as f:
+            source = f.read()
+        tree = ast.parse(source, filename=filename)
+    except (OSError, SyntaxError):
+        return
+
+    if not _imports_rhombus(tree) or not _has_syntax_candidates(tree, top_level_only=True):
+        return
+
+    transformer = ConditionalTransformer(strip_root_decorator=False)
+    new_tree = transformer.visit(tree)
+    ast.fix_missing_locations(new_tree)
+    code = compile(new_tree, filename=filename, mode="exec")
+
+    new_globals: dict[str, Any] = {
+        "__name__": "__main__",
+        "__file__": filename,
+        "__package__": main_mod.__dict__.get("__package__"),
+        "__spec__": main_mod.__dict__.get("__spec__"),
+        "__builtins__": main_mod.__dict__.get("__builtins__", __builtins__),
+        "__rhombus_rewritten__": True,
+        **get_syntax_helpers(),
+    }
+    exec(code, new_globals)
+    sys.exit(0)

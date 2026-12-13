@@ -1,6 +1,6 @@
 from typing import Callable, Any
 
-from rhombus.core.syntax import transform_ast
+from rhombus.core.syntax import register_syntax_helpers, transform_ast
 
 # TODO: Check whether we can parse on file-level
 # TODO: Check whether we can implement a common abstraction for this kind of stuff
@@ -88,13 +88,18 @@ def _dsl_with_block_helper(context_manager, body_fn, *args):
         with context_manager:
             return body_fn(*args)
         
+CONDITIONAL_HELPERS = {
+    "_dsl_is_nan": _dsl_is_nan,
+    "_dsl_if_helper": _dsl_if_helper,
+    "_dsl_if_block_helper": _dsl_if_block_helper,
+    "_dsl_with_block_helper": _dsl_with_block_helper,
+    "_dsl_and": _dsl_and,
+    "_dsl_or": _dsl_or,
+    "_dsl_not": _dsl_not,
+}
+
+register_syntax_helpers(CONDITIONAL_HELPERS)
+
+
 def transform_conditional_ast(func: Callable) -> Callable:
-    return transform_ast(func, helpers={
-        "_dsl_is_nan": _dsl_is_nan,
-        "_dsl_if_helper": _dsl_if_helper,
-        "_dsl_if_block_helper": _dsl_if_block_helper,
-        "_dsl_with_block_helper": _dsl_with_block_helper,
-        "_dsl_and": _dsl_and,
-        "_dsl_or": _dsl_or,
-        "_dsl_not": _dsl_not,
-    })
+    return transform_ast(func, helpers=CONDITIONAL_HELPERS)
