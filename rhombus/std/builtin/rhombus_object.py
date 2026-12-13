@@ -82,7 +82,7 @@ class _DSLConfigMeta(type):
     def __new__(mcls, name: str, bases: tuple[type, ...], ns: dict[str, Any]) -> type:
         cls = super().__new__(mcls, name, bases, ns)
         cls = dataclasses.dataclass(cls, eq=True)
-        if "__hash__" not in ns and "DSLConfig" in globals():
+        if "__hash__" not in ns and "DatapackNodeConfig" in globals():
             cls.__hash__ = DatapackNodeConfig.__hash__
         return cls
 

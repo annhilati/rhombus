@@ -2,10 +2,10 @@ from typing import Callable, Any
 
 from rhombus.core.syntax import register_syntax_helpers, transform_ast
 
-# TODO: Check whether we can parse on file-level
 # TODO: Check whether we can implement a common abstraction for this kind of stuff
 
 def _dsl_is_nan(val: Any) -> Any:
+    __tracebackhide__ = True
     import math
     if isinstance(val, (int, float)):
         return math.isnan(val)
@@ -13,6 +13,7 @@ def _dsl_is_nan(val: Any) -> Any:
     return when(val).is_nan()
 
 def _dsl_if_helper(cond: Any, true_func: Callable[[], Any], false_func: Callable[[], Any]) -> Any:
+    __tracebackhide__ = True
     # Resolve condition class dynamically to avoid circular imports
     from rhombus.std.conditional.fluent import Condition, Causality 
     if isinstance(cond, Condition):
@@ -23,15 +24,30 @@ def _dsl_if_helper(cond: Any, true_func: Callable[[], Any], false_func: Callable
     else:
         return true_func() if cond else false_func()
 
-def _dsl_if_block_helper(cond: Any, true_fn: Callable[..., Any], false_fn: Callable[..., Any], *args):
+def _dsl_if_block_helper(
+    cond: Any,
+    true_fn: Callable[..., Any],
+    false_fn: Callable[..., Any],
+    *args,
+    _dsl_has_mutation: bool = False,
+):
+    __tracebackhide__ = True
     from rhombus.std.conditional.fluent import Condition, Causality
     if isinstance(cond, Condition):
-        t_vals, t_has_ret, t_ret = true_fn(*args)
-        f_vals, f_has_ret, f_ret = false_fn(*args)
-        if t_has_ret and f_has_ret:
+        if _dsl_has_mutation:
+            raise TypeError(
+                "In-place attribute or subscript assignments inside a Condition-dependent 'if' statement are not supported."
+            )
+        t_vals, t_flow, t_ret = true_fn(*args)
+        f_vals, f_flow, f_ret = false_fn(*args)
+        if t_flow in ("break", "continue") or f_flow in ("break", "continue"):
+            raise TypeError(
+                "'break' and 'continue' inside Condition-dependent 'if' statements are not supported."
+            )
+        if t_flow == "return" and f_flow == "return":
             # Both branches return, so we merge the return values
-            return t_vals, True, cond.then(t_ret).otherwise(f_ret)
-        elif t_has_ret or f_has_ret:
+            return t_vals, "return", cond.then(t_ret).otherwise(f_ret)
+        elif t_flow == "return" or f_flow == "return":
             # One branch returns but the other doesn't.
             # Since we evaluate both branches, we cannot magically skip the rest of the function.
             raise TypeError(
@@ -40,36 +56,48 @@ def _dsl_if_block_helper(cond: Any, true_fn: Callable[..., Any], false_fn: Calla
             )
 
         merged_vars = []
+        import types
         for t, f in zip(t_vals, f_vals):
             if t is f:
                 merged_vars.append(t)
+            elif isinstance(t, (types.FunctionType, type, types.ModuleType)) or isinstance(f, (types.FunctionType, type, types.ModuleType)):
+                raise TypeError(
+                    "Defining functions, classes, or importing modules inside a Condition-dependent 'if' statement is not supported."
+                )
+            elif t is None or f is None:
+                raise TypeError(
+                    "Variables assigned inside a Condition-dependent 'if' statement must either be initialized beforehand or assigned in all branches (including 'else')."
+                )
             else:
                 merged_vars.append(cond.then(t).otherwise(f))
         merged_vars = tuple(merged_vars)
         
-        return merged_vars, False, None
+        return merged_vars, None, None
     elif isinstance(cond, Causality):
         raise TypeError("Causality cannot be used as a condition")
     else:
         if cond:
-            vals, has_ret, ret = true_fn(*args)
+            vals, flow, ret = true_fn(*args)
         else:
-            vals, has_ret, ret = false_fn(*args)
-        return vals, has_ret, ret
+            vals, flow, ret = false_fn(*args)
+        return vals, flow, ret
 
 def _dsl_and(a, b_fn):
+    __tracebackhide__ = True
     from rhombus.std.conditional.fluent import Condition
     if isinstance(a, Condition):
         return a & b_fn()
     return a and b_fn()
 
 def _dsl_or(a, b_fn):
+    __tracebackhide__ = True
     from rhombus.std.conditional.fluent import Condition
     if isinstance(a, Condition):
         return a | b_fn()
     return a or b_fn()
 
 def _dsl_not(a_fn):
+    __tracebackhide__ = True
     a = a_fn()
     from rhombus.std.conditional.fluent import Condition
     if isinstance(a, Condition):
@@ -77,16 +105,18 @@ def _dsl_not(a_fn):
     return not a
 
 def _dsl_with_block_helper(context_manager, body_fn, *args):
+    __tracebackhide__ = True
     if hasattr(context_manager, "wrap_density"):
         # DSL mode
-        vals, has_ret, ret = body_fn(*args)
+        vals, flow, ret = body_fn(*args)
         wrapped_vars = tuple(context_manager.wrap_density(v) if v is not None else None for v in vals)
-        wrapped_ret = context_manager.wrap_density(ret) if has_ret else None
-        return wrapped_vars, has_ret, wrapped_ret
+        wrapped_ret = context_manager.wrap_density(ret) if flow == "return" else None
+        return wrapped_vars, flow, wrapped_ret
     else:
         # Standard context manager (fallback for normal Python)
         with context_manager:
             return body_fn(*args)
+        return args, False, None
         
 CONDITIONAL_HELPERS = {
     "_dsl_is_nan": _dsl_is_nan,
