@@ -9,7 +9,7 @@
 <!-- <h1 align="center"><sub><img src="docs/images/logo.svg" height="35"></sub> Rhombus <sub><img src="docs/images/logo.svg" height="35"></sub></h1>
 <p align="center">The Python-embedded Domain Specific Language for Minecraft Terrain Generation</p> -->
 <p align="center">
-    <a href="#"><img alt="Static Badge" src="https://img.shields.io/badge/Python 3.13+-x?style=for-the-badge&logo=python&logoColor=ffffff&labelColor=4c75a9&color=161926"></a>
+    <a href="#"><img alt="Static Badge" src="https://img.shields.io/badge/Python 3.14+-x?style=for-the-badge&logo=python&logoColor=ffffff&labelColor=4c75a9&color=161926"></a>
     <a href="#"><img alt="Static Badge" src="https://img.shields.io/badge/Beet-x?style=for-the-badge&logo=python&logoColor=ffffff&labelColor=b90d38&color=161926"></a>
     <a href="#"><img alt="Static Badge" src="https://img.shields.io/badge/Deepslate-x?style=for-the-badge&logo=typescript&logoColor=ffffff&labelColor=4b77c3&color=161926"></a>
     <br>
@@ -36,43 +36,29 @@ Growing collection of macros for common patterns and complex operations, reducin
 While Rhombus follows an up-to-date-first approach, density functions can be compiled for older versions too. The most optimal implementation for each version is chosen automatically.
 
 ## Features
-<details>
-<summary>Unveil</summary>
 
-*This list only includes features that are principally not necessary, but make up the real strengths of Rhombus.*
+#### 🧩 Expressive DSL & Multi-Version Engine
+- **Pythonic Syntax & Operator Overloading** – Compose density functions naturally with `+`, `-`, `*`, `/`, `**`, `//` and `%`.
+- **Syntactic Conditionals** – Write `if / elif / else` blocks and ternary expressions that compile directly into Minecraft conditional trees, alongside a fluent `when(...).then(...).otherwise(...)` API.
+- **Multi-Version Compilation** – Target any datapack version via `@macro` and `@implementation(since=..., until=...)`.
+- **Seamless Beet Integration** – Load existing datapacks (`Density.from_datapack`, `from_dict`), share subtrees with `.named(...)` or `.partitioned()`, and emit clean JSON via Beet pipelines.
 
-- **Macro Library**
-  - Adaptation of all density function types and noise features across all game versions
-  - Caching optimizer
-  - Expressive construction of conditionalities
-    - Usage of the `if / elif / else` keywords in condition blocks and the ternary operator 
-    - Fluent interface
-  - General Math
-    - Implementations of core functions for old versions: sign, rounding, modulo, etc.
-    - Smooth max and min functions
-    - Infinity, NaN
-    - Sign, Heaviside, ramp and smoothstep functions
-    - Spline and exponentiation-based trigonometric functions
-    - Spline approximations for some distribution functions: normalPDF, normalCDF, erf, logistic
-    - Spline point sampler for arbitrary Python functions
-  - Random number generators
-  - Cellular Noise
-  - Working with Maps
-    - Heightmap extrusion
-  - Coordinate reconstruction for old versions
-- **Mod Support**
-  - More Density Functions
-  - Lithostitched
-  - Tectonic
-  - En-sityFunctions
-  - ikbLib
-- **Rhombus Preview** (Complete rewrite ongoing)
-    A lightweight local frontend with file-watching for previewing density functions
-  - Visualizer (built on deepslate)
-    - Supports all major worldgen mods (see *Mod Support*)
-  - File Explorer & Viewer (built on monaco)
-  - Spline Visualization
-</details>
+#### 📐 Math & Standard Library
+- **General & Legacy Math** – Smooth `smin`/`smax`, `clamp`, `round`/`floor`/`ceil`/`truncate`, `mod`, `sign`, Heaviside, ramp, smoothstep, `Infinity`, and `NaN`.
+- **Linear Algebra** – `DensityVec2` / `DensityVec3` and `DensityMat2` / `DensityMat3` for vector math and matrix-based coordinate transformations.
+- **Trigonometry & Distributions** – Spline- and exponentiation-based trig functions, plus spline approximations for `normalPDF`, `normalCDF`, `erf`, and `logistic`.
+- **Splines, Noise & Coordinates** – Arbitrary Python-function spline sampling, `Noise` configuration & `cellular_noise`, RNG utilities, `domain_shift` / `domain_pin`, heightmap extrusion (`maps`), and `blending`.
+
+#### ⚡ Analysis & Optimization
+- **Caching Optimizer** – Automatically detects recurring subtrees and expensive nodes to insert optimal caches.
+- **Complexity Analysis** – Inspect effective vs. total node counts, unique noise/resource definitions, and reference usage via `.info()`.
+
+#### 🔌 Mod Support
+Built-in node definitions, serialization, and DSL helpers for major worldgen mods:
+`More Density Functions`, `Lithostitched`, `Tectonic`, `En-sityFunctions`, `ikbLib`.
+
+#### 🖥️ Rhombus Preview (WiP)
+A lightweight local web preview powered by **Deepslate** with live file-watching to inspect density functions, splines, and modded worldgen in real time.
 
 ## Impressions
 ```sh

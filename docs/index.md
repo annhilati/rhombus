@@ -3,6 +3,10 @@ icon: lucide/lightbulb
 title: Introduction
 ---
 
+![](https://raw.githubusercontent.com/annhilati/rhombus/main/docs/images/header.svg)
+
+# Introduction
+
 Density functions are Minecraft's way to describe, how terrain should look at a certain point.
 Starting with 1.18.2, they are data driven, which means that terrain can be modified through a [datapack](https://minecraft.wiki/w/Data_pack), without the need to know how to program in Java. 
 
@@ -30,28 +34,3 @@ Recurring expressions and resource intense operations can be cached automaticall
 Growing collection of macros for common patterns and complex operations, reducing boilerplate and improving readability.
 - 🔀 **Multi-Version Compilation**<br>
 While Rhombus follows an up-to-date-first approach, density functions can be compiled for older versions too. The most optimal implementation for each version is chosen automatically.
-
-
-<h2>Installation</h2>
-
-Rhombus is available on the Python Package Index. Alternatively, you can install it via `git`:
-
-=== ":simple-python: pip"
-
-    ```sh
-    pip install rhombus
-    ```
-    or
-    ```sh
-    pip install git+https://github.com/annhilati/rhombus.git
-    ```
-
-=== ":simple-uv: uv"
-
-    ```sh
-    uv pip install rhombus
-    ```
-    or
-    ```sh
-    uv pip install git+https://github.com/annhilati/rhombus.git
-    ```

@@ -1,11 +1,14 @@
+:root,
 :root  > * {
+    --md-code-font: "Consolas", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
     --md-primary-fg-color: #734DFF;
     --md-accent-fg-color: #8366ea;
+    --md-accent-fg-color--transparent: #8366ea1d;
     --md-typeset-color: hsl(60, 0%, 93%);
     --md-code-bg-color: hsl(226, 22%, 11%);
     --md-default-bg-color: #0c0d0f;
 
-    /* Code highlighting (aligned with VS Code Python theme) */
+    /* Code highlighting */
     --md-code-hl-string-color: #e6b96d;
     --md-code-hl-special-color: #db756a;
     --md-code-hl-number-color: #badeff;
@@ -84,6 +87,31 @@ body {
     }
 }
 
+.md-nav__title {
+    font-size: 0.55rem;
+}
+
+.md-nav, .md-nav__link .md-typeset {
+    font-size: 0.65rem;
+}
+
+.md-nav__title {
+    text-transform: uppercase;
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    color: var(--md-default-fg-color--light);
+}
+
+.md-nav__link {
+    border-radius: 6px;
+    padding: 0.25rem 0.45rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.md-nav__link:hover {
+    background-color: hsla(225, 20%, 85%, 0.06);
+}
+
 .md-content {
     outline: 1px solid var(--outline);
 }
@@ -140,38 +168,13 @@ body {
     margin-bottom: 0.94em;
 }
 .md-typeset h2 { font-size: 1.6em; font-weight: 600; }
-.md-typeset h3 { font-size: 1.4em; font-weight: 600; }
+.md-typeset h3 { font-size: 1.3em; font-weight: 600; }
 .md-typeset h4 { font-size: 1.2em; }
 .md-typeset h5 { font-size: 1.0em; }
 .md-typeset h6 { font-size: 0.7em; }
 
-.md-nav__title {
-    font-size: 0.55rem;
-}
-
-.md-nav, .md-nav__link .md-typeset {
-    font-size: 0.6rem;
-}
-
-.md-nav__title {
-    text-transform: uppercase;
-    font-size: 0.6rem;
-    letter-spacing: 0.06em;
-    color: var(--md-default-fg-color--light);
-}
-
-.md-nav__link {
-    border-radius: 6px;
-    padding: 0.25rem 0.45rem;
-    transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.md-nav__link:hover {
-    background-color: hsla(225, 20%, 85%, 0.06);
-}
 
 /* Subtle surface border on code blocks & admonitions */
-.md-typeset pre > code,
 .md-typeset .admonition,
 .md-typeset details {
     border: 1px solid hsla(225, 20%, 85%, 0.08);
@@ -190,7 +193,17 @@ h6:first-of-type {
     margin-top: 0;
 }
 
+.md-typeset pre > code {
+    border: 1px solid hsla(225, 20%, 85%, 0.08);
+    border-radius: 0px;
+}
 
+.highlight span.filename {
+    border-bottom: 0;
+    border-top-left-radius: .6rem;
+    border-top-right-radius: .6rem;
+    border: 1px solid hsla(225, 20%, 85%, 0.08);
+}
 
 
 html::-webkit-scrollbar {
