@@ -6,7 +6,6 @@ repo_name = "rhombus"
 nav = [
     {"Worldgen Developers" = [
         "index.md",
-        "quickstart.md",
         {"Get Started" = [
             "get-started/walkthrough.md",
             # "get-started/density.md",          
@@ -37,6 +36,7 @@ extra_css = ["style.css"]
 logo = "images/logo.svg"
 favicon = "images/logo.svg"
 features = [
+    "navigation.instant",
     "navigation.sections",
     "navigation.tabs",
     "content.code.annotate"
