@@ -18,10 +18,17 @@ class RhombusObject:
     ## Required Method Implementations
         **build** : *Self -> DatapackNode*
         Builds a `DatapackNode` from the `RhombusObject`.
+        
+        **named** : *(Self, str) -> Self*
+        Assigns an identifier to the `RhombusObject`.
     """
     
     def build(self) -> DatapackNode:
         """Builds a `DatapackNode` from the object."""
+        raise NotImplementedError
+    
+    def named(self, identifier: str, /) -> Self:
+        """Assigns an identifier to this resource under which it will be located in the datapack when implemented."""
         raise NotImplementedError
 
     def compile(self, identifier: str = ...) -> set[tuple[str, BeetFile]]:
@@ -82,25 +89,26 @@ class _DSLConfigMeta(type):
     def __new__(mcls, name: str, bases: tuple[type, ...], ns: dict[str, Any]) -> type:
         cls = super().__new__(mcls, name, bases, ns)
         cls = dataclasses.dataclass(cls, eq=True)
-        if "__hash__" not in ns and "DSLConfig" in globals():
+        if "__hash__" not in ns and "DatapackNodeConfig" in globals():
             cls.__hash__ = DatapackNodeConfig.__hash__
         return cls
 
 
-class DatapackNodeConfig(RhombusObject, metaclass=_DSLConfigMeta):
-    """Base class for types that represent a `DatapackNode` in a way that is not limited to a pure data model.
+class DatapackNodeConfig(metaclass=_DSLConfigMeta):
+    """Base class for types that represent a `DatapackNode`.
     
     Fields can be declared just like in regular dataclasses.
     
     ## Required Method Implementations
         **build** : *Self -> DatapackNode*
-        Builds a `DatapackNode` from the `DSLConfig`.
-        
-    ## Inherits from
-        **RhombusObject** : to adopt logic for compiling to files for the Beet framework.
+        Builds a `DatapackNode` from the `DatapackNodeConfig`.
     """
     # This class was introduced to allow datapack resources to have density function fields,
     # while users can use the Density type instead of DensityFunction.
+    
+    def build(self) -> DatapackNode:
+        """Builds a `DatapackNode` from the configuration."""
+        raise NotImplementedError
     
     def __hash__(self) -> int:
         return hash((
@@ -112,7 +120,7 @@ class DatapackNodeConfig(RhombusObject, metaclass=_DSLConfigMeta):
         ))
     
 
-class DatapackResourceConfig[T: DatapackResource](DatapackNodeConfig):
+class DatapackResourceConfig[T: DatapackResource](RhombusObject, DatapackNodeConfig):
     """Base class for types that specifically represent a `DatapackResource` in a way that is not limited to a pure data model.
     Also handles naming and referencing for datapack resources.
     
@@ -124,8 +132,8 @@ class DatapackResourceConfig[T: DatapackResource](DatapackNodeConfig):
             When implementing, assume that the resource to be built is neither a reference nor a named definition.
         
     ## Inherits from
-        **DatapackNodeConfig** : to adopt automatic dataclass transformation.
         **RhombusObject** : to adopt logic for compiling to files for the Beet framework.
+        **DatapackNodeConfig** : to adopt automatic dataclass transformation.
     """
     _resource_type: ClassVar[type[T]]
     _reference: str | None = dataclasses.field(default=None, init=False)
@@ -158,7 +166,7 @@ class DatapackResourceConfig[T: DatapackResource](DatapackNodeConfig):
         obj._reference = identifier
         return obj
     
-    def named(self, identifier: str):
+    def named(self, identifier: str, /):
         """Assignes an identifier to this resource under which it will be located in the datapack when implemented."""
         identifier = "minecraft:" + identifier if ":" not in identifier else identifier
         self._reference = identifier
