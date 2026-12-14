@@ -6,16 +6,16 @@ repo_name = "rhombus"
 nav = [
     {"Worldgen Developers" = [
         "index.md",
-        "get-started/quickstart.md",
-        {"Use in Projects" = "get-started/project_use.md"},
         {"Get Started" = [
-            # "get-started/extensions.md",
+            "get-started/quickstart.md",
+            {"Use in Projects" = "get-started/project_use.md"},
             "get-started/mod_development.md",
         ]},
-        {"Features" = [
-
+        {"Guides" = [
+            "guides/naming.md",
         ]},
         {"Reference" = [
+            # "get-started/extensions.md",
             {"Standard Library" = "reference/rhombus/std/"},
             {"Rhombus" = "reference/rhombus/index.md"},
             "get-started/migration.md",
@@ -41,7 +41,8 @@ features = [
     "navigation.instant",
     "navigation.sections",
     "navigation.tabs",
-    "content.code.annotate"
+    "content.code.annotate",
+    "content.code.copy"
 ]
 
 [project.theme.icon]

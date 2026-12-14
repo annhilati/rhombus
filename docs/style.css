@@ -42,6 +42,36 @@ body {
     box-shadow: none;
 }
 
+@media screen and (min-width: 60em) {
+    .md-header__source {
+        width: auto;
+    }
+
+    .md-source {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
+
+    .md-source__icon {
+        display: flex;
+        align-items: center;
+        width: auto;
+    }
+
+    .md-source__icon svg {
+        margin-left: 0;
+        margin-top: 0;
+    }
+
+    .md-source__icon + .md-source__repository,
+    .md-source__repository {
+        margin-left: 0;
+        padding-left: 0;
+        max-width: none;
+    }
+}
+
 .md-tabs {
     -webkit-backdrop-filter: blur(12px) saturate(150%);
     backdrop-filter: blur(12px) saturate(150%);

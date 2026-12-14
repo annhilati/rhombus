@@ -9,7 +9,7 @@ While Rhombus is a Python-based tool and Minecraft mods are typically written in
 
 The most common approach is to add a custom execution task to your build process that triggers the Beet pipeline and outputs directly into your mod's resources directory.
 
-## Setting Up the Project
+## 1. Setting Up the Project
 
 Suppose you have a standard Fabric, Forge, or NeoForge project structure, and you want to keep your Python-based worldgen scripts isolated in a `terrain/` folder while keeping `src/main/resources/` strictly for hand-written mod sources:
 
@@ -35,7 +35,7 @@ my-mod/
 ```
 
 
-## Configuring the Build System
+## 2. Configuring the Build System
 
 === ":simple-gradle: Gradle"
 
@@ -128,7 +128,7 @@ my-mod/
 
 *Note: Ensure that Python and Beet are installed and available in your system's `PATH`.*
 
-## Configuring the Beet Project
+## 3. Configuring the Beet Project
 
 Your `beet.yaml` configuration loads your mod's `src/main/resources` as the base datapack (read-only), runs your Rhombus script as a Beet plugin, and writes the merged datapack to `terrain/out/terrain_data_pack`:
 
@@ -147,7 +147,7 @@ Because Beet loads your existing `data/` files into `ctx.data`, your Rhombus scr
 
 The further development of the density function follows the same principles as described in the rest of the documentation.
 
-## Running the Pipeline
+## 4. Running the Pipeline
 
 In this setup, your Python script (`build.py`) acts as a standard Beet plugin. When evaluated by Beet, the script uses Rhombus to define your density functions and noises and implements them into `ctx.data`:
 
