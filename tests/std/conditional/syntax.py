@@ -252,7 +252,7 @@ def beet_default(ctx: Context):
     )
 
     repo_root = str(Path(__file__).resolve().parents[3])
-    env = {**os.environ, "PYTHONPATH": repo_root}
+    env = {**os.environ, "PYTHONPATH": repo_root, "COLUMNS": "200"}
 
     # Without require: [rhombus] -> warns and fails with Beet hint
     (tmp_path / "beet.yaml").write_text("pipeline:\n  - build\noutput: out\n", encoding="utf-8")
@@ -264,8 +264,8 @@ def beet_default(ctx: Context):
         text=True,
     )
     assert res_fail.returncode != 0
-    combined_fail = res_fail.stdout + res_fail.stderr
-    assert "require: [rhombus]" in combined_fail
+    combined_fail = " ".join((res_fail.stdout + res_fail.stderr).split())
+    assert "require: [rhombus]" in combined_fail, combined_fail
 
     # With require: [rhombus] -> succeeds cleanly
     (tmp_path / "beet.yaml").write_text("require:\n  - rhombus\npipeline:\n  - build\noutput: out\n", encoding="utf-8")

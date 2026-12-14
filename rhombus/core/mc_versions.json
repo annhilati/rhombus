@@ -1,0 +1,2377 @@
+[
+  {
+    "id": "26.4.1-rc-1",
+    "data_pack_version": 129,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4",
+    "data_pack_version": 129,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-rc-2",
+    "data_pack_version": 129,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-rc-1",
+    "data_pack_version": 129,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-pre-3",
+    "data_pack_version": 128,
+    "data_pack_version_minor": 2
+  },
+  {
+    "id": "26.4-pre-2",
+    "data_pack_version": 128,
+    "data_pack_version_minor": 2
+  },
+  {
+    "id": "26.4-pre-1",
+    "data_pack_version": 128,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.4-snapshot-10",
+    "data_pack_version": 128,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-snapshot-9",
+    "data_pack_version": 128,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-snapshot-8",
+    "data_pack_version": 127,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-snapshot-7",
+    "data_pack_version": 126,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-snapshot-6",
+    "data_pack_version": 125,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.4-snapshot-5",
+    "data_pack_version": 125,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-snapshot-4",
+    "data_pack_version": 124,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-snapshot-3",
+    "data_pack_version": 123,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.4-snapshot-2",
+    "data_pack_version": 122,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.4-snapshot-1",
+    "data_pack_version": 122,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3",
+    "data_pack_version": 121,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-rc-3",
+    "data_pack_version": 121,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-rc-2",
+    "data_pack_version": 121,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-rc-1",
+    "data_pack_version": 121,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-pre-3",
+    "data_pack_version": 121,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-pre-2",
+    "data_pack_version": 120,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-pre-1",
+    "data_pack_version": 119,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-10",
+    "data_pack_version": 118,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-9",
+    "data_pack_version": 117,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-8",
+    "data_pack_version": 116,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-7",
+    "data_pack_version": 115,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-6",
+    "data_pack_version": 113,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-5",
+    "data_pack_version": 112,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-4",
+    "data_pack_version": 111,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-3",
+    "data_pack_version": 110,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-2",
+    "data_pack_version": 109,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.3-snapshot-1",
+    "data_pack_version": 108,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.2",
+    "data_pack_version": 107,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.2-rc-2",
+    "data_pack_version": 107,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.2-rc-1",
+    "data_pack_version": 107,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.2-pre-6",
+    "data_pack_version": 107,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.2-pre-5",
+    "data_pack_version": 107,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.2-pre-4",
+    "data_pack_version": 107,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.2-pre-3",
+    "data_pack_version": 107,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.2-pre-2",
+    "data_pack_version": 107,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.2-pre-1",
+    "data_pack_version": 106,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.2-snapshot-8",
+    "data_pack_version": 106,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.2-snapshot-7",
+    "data_pack_version": 105,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.2-snapshot-6",
+    "data_pack_version": 105,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.2-snapshot-5",
+    "data_pack_version": 104,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.2-snapshot-4",
+    "data_pack_version": 103,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.2-snapshot-3",
+    "data_pack_version": 102,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.2-snapshot-2",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 2
+  },
+  {
+    "id": "26.2-snapshot-1",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 2
+  },
+  {
+    "id": "26.1.2",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1.2-rc-1",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1.1",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1.1-rc-1",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1-rc-3",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1-rc-2",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1-rc-1",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1-pre-3",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1-pre-2",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.1-pre-1",
+    "data_pack_version": 101,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.1-snapshot-11",
+    "data_pack_version": 100,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.1-snapshot-10",
+    "data_pack_version": 99,
+    "data_pack_version_minor": 3
+  },
+  {
+    "id": "26.1-snapshot-9",
+    "data_pack_version": 99,
+    "data_pack_version_minor": 2
+  },
+  {
+    "id": "26.1-snapshot-8",
+    "data_pack_version": 99,
+    "data_pack_version_minor": 2
+  },
+  {
+    "id": "26.1-snapshot-7",
+    "data_pack_version": 99,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1-snapshot-6",
+    "data_pack_version": 99,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.1-snapshot-5",
+    "data_pack_version": 98,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.1-snapshot-4",
+    "data_pack_version": 97,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "26.1-snapshot-3",
+    "data_pack_version": 97,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.1-snapshot-2",
+    "data_pack_version": 96,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "26.1-snapshot-1",
+    "data_pack_version": 95,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.11",
+    "data_pack_version": 94,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "1.21.11-rc3",
+    "data_pack_version": 94,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "1.21.11-rc2",
+    "data_pack_version": 94,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "1.21.11-rc1",
+    "data_pack_version": 94,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "1.21.11-pre5",
+    "data_pack_version": 94,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "1.21.11-pre4",
+    "data_pack_version": 94,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "1.21.11-pre3",
+    "data_pack_version": 94,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.11-pre2",
+    "data_pack_version": 94,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.11-pre1",
+    "data_pack_version": 94,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w46a",
+    "data_pack_version": 93,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "25w45a",
+    "data_pack_version": 93,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w44a",
+    "data_pack_version": 92,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w43a",
+    "data_pack_version": 91,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w42a",
+    "data_pack_version": 90,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w41a",
+    "data_pack_version": 89,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.10",
+    "data_pack_version": 88,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.10-rc1",
+    "data_pack_version": 88,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.9",
+    "data_pack_version": 88,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.9-rc1",
+    "data_pack_version": 88,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.9-pre4",
+    "data_pack_version": 88,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.9-pre3",
+    "data_pack_version": 88,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.9-pre2",
+    "data_pack_version": 88,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.9-pre1",
+    "data_pack_version": 87,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "25w37a",
+    "data_pack_version": 87,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w36b",
+    "data_pack_version": 86,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w36a",
+    "data_pack_version": 86,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w35a",
+    "data_pack_version": 85,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w34b",
+    "data_pack_version": 84,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w34a",
+    "data_pack_version": 84,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w33a",
+    "data_pack_version": 83,
+    "data_pack_version_minor": 1
+  },
+  {
+    "id": "25w32a",
+    "data_pack_version": 83,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w31a",
+    "data_pack_version": 82,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.8",
+    "data_pack_version": 81,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.8-rc1",
+    "data_pack_version": 81,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.7",
+    "data_pack_version": 81,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.7-rc2",
+    "data_pack_version": 81,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.7-rc1",
+    "data_pack_version": 80,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.6",
+    "data_pack_version": 80,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.6-rc1",
+    "data_pack_version": 80,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.6-pre4",
+    "data_pack_version": 80,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.6-pre3",
+    "data_pack_version": 80,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.6-pre2",
+    "data_pack_version": 79,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.6-pre1",
+    "data_pack_version": 79,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w21a",
+    "data_pack_version": 78,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w20a",
+    "data_pack_version": 77,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w19a",
+    "data_pack_version": 76,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w18a",
+    "data_pack_version": 75,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w17a",
+    "data_pack_version": 74,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w16a",
+    "data_pack_version": 73,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w15a",
+    "data_pack_version": 72,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.5",
+    "data_pack_version": 71,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.5-rc2",
+    "data_pack_version": 71,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.5-rc1",
+    "data_pack_version": 71,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.5-pre3",
+    "data_pack_version": 71,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.5-pre2",
+    "data_pack_version": 71,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.5-pre1",
+    "data_pack_version": 70,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w10a",
+    "data_pack_version": 70,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w09b",
+    "data_pack_version": 69,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w09a",
+    "data_pack_version": 69,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w08a",
+    "data_pack_version": 68,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w07a",
+    "data_pack_version": 67,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w06a",
+    "data_pack_version": 66,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w05a",
+    "data_pack_version": 65,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w04a",
+    "data_pack_version": 64,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w03a",
+    "data_pack_version": 63,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "25w02a",
+    "data_pack_version": 62,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.4",
+    "data_pack_version": 61,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.4-rc3",
+    "data_pack_version": 61,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.4-rc2",
+    "data_pack_version": 61,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.4-rc1",
+    "data_pack_version": 61,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.4-pre3",
+    "data_pack_version": 61,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.4-pre2",
+    "data_pack_version": 61,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.4-pre1",
+    "data_pack_version": 60,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w46a",
+    "data_pack_version": 60,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w45a",
+    "data_pack_version": 59,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w44a",
+    "data_pack_version": 58,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.3",
+    "data_pack_version": 57,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.2",
+    "data_pack_version": 57,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.2-rc2",
+    "data_pack_version": 57,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.2-rc1",
+    "data_pack_version": 57,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.2-pre5",
+    "data_pack_version": 57,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.2-pre4",
+    "data_pack_version": 57,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.2-pre3",
+    "data_pack_version": 57,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.2-pre2",
+    "data_pack_version": 57,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.2-pre1",
+    "data_pack_version": 57,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w40a",
+    "data_pack_version": 56,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w39a",
+    "data_pack_version": 55,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w38a",
+    "data_pack_version": 54,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w37a",
+    "data_pack_version": 53,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w36a",
+    "data_pack_version": 52,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w35a",
+    "data_pack_version": 51,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w34a",
+    "data_pack_version": 50,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w33a",
+    "data_pack_version": 49,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.1",
+    "data_pack_version": 48,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21.1-rc1",
+    "data_pack_version": 48,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21",
+    "data_pack_version": 48,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21-rc1",
+    "data_pack_version": 48,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21-pre4",
+    "data_pack_version": 48,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21-pre3",
+    "data_pack_version": 48,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21-pre2",
+    "data_pack_version": 47,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.21-pre1",
+    "data_pack_version": 46,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w21b",
+    "data_pack_version": 45,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w21a",
+    "data_pack_version": 45,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w20a",
+    "data_pack_version": 44,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w19b",
+    "data_pack_version": 43,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w19a",
+    "data_pack_version": 43,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w18a",
+    "data_pack_version": 42,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.6",
+    "data_pack_version": 41,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.6-rc1",
+    "data_pack_version": 41,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.5",
+    "data_pack_version": 41,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.5-rc3",
+    "data_pack_version": 41,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.5-rc2",
+    "data_pack_version": 41,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.5-rc1",
+    "data_pack_version": 41,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.5-pre4",
+    "data_pack_version": 41,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.5-pre3",
+    "data_pack_version": 41,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.5-pre2",
+    "data_pack_version": 40,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.5-pre1",
+    "data_pack_version": 39,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w14a",
+    "data_pack_version": 38,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w13a",
+    "data_pack_version": 37,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w12a",
+    "data_pack_version": 36,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w11a",
+    "data_pack_version": 35,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w10a",
+    "data_pack_version": 34,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w09a",
+    "data_pack_version": 33,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w07a",
+    "data_pack_version": 32,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w06a",
+    "data_pack_version": 31,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w05b",
+    "data_pack_version": 30,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w05a",
+    "data_pack_version": 30,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w04a",
+    "data_pack_version": 29,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w03b",
+    "data_pack_version": 28,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "24w03a",
+    "data_pack_version": 28,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w51b",
+    "data_pack_version": 27,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w51a",
+    "data_pack_version": 27,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.4",
+    "data_pack_version": 26,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.4-rc1",
+    "data_pack_version": 26,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.3",
+    "data_pack_version": 26,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.3-rc1",
+    "data_pack_version": 26,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.3-pre4",
+    "data_pack_version": 26,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.3-pre3",
+    "data_pack_version": 26,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.3-pre2",
+    "data_pack_version": 26,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.3-pre1",
+    "data_pack_version": 26,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w46a",
+    "data_pack_version": 25,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w45a",
+    "data_pack_version": 24,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w44a",
+    "data_pack_version": 23,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w43b",
+    "data_pack_version": 22,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w43a",
+    "data_pack_version": 22,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w42a",
+    "data_pack_version": 21,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w41a",
+    "data_pack_version": 20,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w40a",
+    "data_pack_version": 19,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.2",
+    "data_pack_version": 18,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.2-rc2",
+    "data_pack_version": 18,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.2-rc1",
+    "data_pack_version": 18,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.2-pre4",
+    "data_pack_version": 18,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.2-pre3",
+    "data_pack_version": 18,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.2-pre2",
+    "data_pack_version": 18,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.2-pre1",
+    "data_pack_version": 18,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w35a",
+    "data_pack_version": 17,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w33a",
+    "data_pack_version": 17,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w32a",
+    "data_pack_version": 17,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w31a",
+    "data_pack_version": 16,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.1",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20.1-rc1",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20-rc1",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20-pre7",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20-pre6",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20-pre5",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20-pre4",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20-pre3",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20-pre2",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.20-pre1",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w18a",
+    "data_pack_version": 15,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w17a",
+    "data_pack_version": 14,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w16a",
+    "data_pack_version": 14,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w14a",
+    "data_pack_version": 13,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w13a",
+    "data_pack_version": 13,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w12a",
+    "data_pack_version": 13,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.4",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.4-rc3",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.4-rc2",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.4-rc1",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.4-pre4",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.4-pre3",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.4-pre2",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.4-pre1",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w07a",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w06a",
+    "data_pack_version": 12,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w05a",
+    "data_pack_version": 11,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w04a",
+    "data_pack_version": 11,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "23w03a",
+    "data_pack_version": 11,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.3",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.3-rc3",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.3-rc2",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.3-rc1",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.3-pre3",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.3-pre2",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.3-pre1",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w46a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w45a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w44a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w43a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w42a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.2",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.2-rc2",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.2-rc1",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1-rc3",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1-rc2",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1-pre6",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1-pre5",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1-pre4",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1-pre3",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1-pre2",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1-rc1",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19.1-pre1",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w24a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19-rc2",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19-rc1",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19-pre5",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19-pre4",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19-pre3",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19-pre2",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.19-pre1",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w19a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w18a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w17a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w16b",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w16a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w15a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w14a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w13a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w12a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w11a",
+    "data_pack_version": 10,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.2",
+    "data_pack_version": 9,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.2-rc1",
+    "data_pack_version": 9,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.2-pre3",
+    "data_pack_version": 9,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.2-pre2",
+    "data_pack_version": 9,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.2-pre1",
+    "data_pack_version": 9,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w07a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w06a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w05a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "22w03a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.1",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.1-rc3",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.1-rc2",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.1-rc1",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18.1-pre1",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-rc4",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-rc3",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-rc2",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-rc1",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-pre8",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-pre7",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-pre6",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-pre5",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-pre4",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-pre3",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-pre2",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.18-pre1",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w44a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w43a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w42a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w41a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w40a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w39a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w38a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w37a",
+    "data_pack_version": 8,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17.1",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17.1-rc2",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17.1-rc1",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17.1-pre3",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17.1-pre2",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17.1-pre1",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17-rc2",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17-rc1",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17-pre5",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17-pre4",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17-pre3",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17-pre2",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.17-pre1",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w20a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w19a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w18a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w17a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w16a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w15a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w14a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w13a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w11a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w10a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w08b",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w08a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w07a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w06a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w05b",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w05a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "21w03a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w51a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w49a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w48a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w46a",
+    "data_pack_version": 7,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w45a",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.5",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.5-rc1",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.4",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.4-rc1",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.4-pre2",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.4-pre1",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.3",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.3-rc1",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.2",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.2-rc2",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.2-rc1",
+    "data_pack_version": 6,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.2-pre3",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.2-pre2",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.2-pre1",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w30a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w29a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w28a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w27a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16.1",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16-rc1",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16-pre8",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16-pre7",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16-pre6",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16-pre5",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16-pre4",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16-pre3",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16-pre2",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.16-pre1",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w22a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w21a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w20b",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w20a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w19a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w18a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w17a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w16a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w15a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w14a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w13b",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w13a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w12a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w11a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w10a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w09a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w08a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w07a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "20w06a",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15.2",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15.2-pre2",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15.2-pre1",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15.1",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15.1-pre1",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15-pre7",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15-pre6",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15-pre5",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15-pre4",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15-pre3",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15-pre2",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.15-pre1",
+    "data_pack_version": 5,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w46b",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w46a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w45b",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w45a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w44a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w42a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w41a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w40a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w39a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w38b",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w38a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w37a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w36a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w35a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "19w34a",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.4",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.4-pre7",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.4-pre6",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.4-pre5",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.4-pre4",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.4-pre3",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.4-pre2",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.4-pre1",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.3",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.3-pre4",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.3-pre3",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.3-pre2",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.3-pre1",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.2",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.2-pre4",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.2-pre3",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.2-pre2",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.2-pre1",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.1",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.1-pre2",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14.1-pre1",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  },
+  {
+    "id": "1.14",
+    "data_pack_version": 4,
+    "data_pack_version_minor": 0
+  }
+]

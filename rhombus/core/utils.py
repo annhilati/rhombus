@@ -20,10 +20,13 @@ import types
 import enum
 import inspect
 import hashlib
+import os
 import uuid
 import json
+import warnings
 import dataclasses
 import contextvars
+import urllib.error
 import urllib.request
 
 import beet
@@ -260,27 +263,70 @@ class GlobalBinding[T]:
 # ======// Minecraft Metadata //=================================================================//
 
 
+_MISODE_VERSIONS_URL = "https://raw.githubusercontent.com/misode/mcmeta/summary/versions/data.json"
+_SNAPSHOT_VERSIONS_PATH = os.path.join(os.path.dirname(__file__), "mc_versions.json")
 _MISODE_VERSIONS_CACHE: list[dict] | None = None
+
+
+def _load_snapshot_versions() -> list[dict]:
+    try:
+        with open(_SNAPSHOT_VERSIONS_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def _fetch_online_versions(timeout: float = 5.0) -> list[dict] | None:
+    try:
+        with urllib.request.urlopen(_MISODE_VERSIONS_URL, timeout=timeout) as url:
+            data = json.load(url)
+            return data if isinstance(data, list) else None
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        warnings.warn(
+            f"Could not fetch Minecraft version metadata from misode/mcmeta ({exc}); falling back to bundled snapshot.",
+            UserWarning,
+            stacklevel=3,
+        )
+        return None
+
+
+def _lookup_datapack_version(versions: list[dict], version: str) -> float | None:
+    for v in versions:
+        if v.get("id") == version:
+            if "data_pack_version" in v:
+                major = int(v["data_pack_version"])
+                minor = int(v.get("data_pack_version_minor", 0))
+                return float(f"{major}.{minor}")
+            raise ValueError(f"Version '{version}' does not have a data_pack_version.")
+    return None
+
 
 def get_Minecraft_datapack_version(version: str, *, use_cache: bool = True) -> float:
     global _MISODE_VERSIONS_CACHE
+
+    # 1. Fast path: resolve from in-memory cache (seeded by the bundled snapshot)
+    if use_cache:
+        if _MISODE_VERSIONS_CACHE is None:
+            _MISODE_VERSIONS_CACHE = _load_snapshot_versions()
+        if (found := _lookup_datapack_version(_MISODE_VERSIONS_CACHE, version)) is not None:
+            return found
+
+    # 2. Online lookup for unknown versions or explicit cache bypass (use_cache=False)
+    online_data = _fetch_online_versions()
+    if online_data is not None:
+        _MISODE_VERSIONS_CACHE = online_data
+        if (found := _lookup_datapack_version(online_data, version)) is not None:
+            return found
+        raise ValueError(f"Version '{version}' not found in the misode/mcmeta data.")
+
+    # 3. Offline fallback: retry bundled snapshot if use_cache=False bypassed step 1
     if _MISODE_VERSIONS_CACHE is None or not use_cache:
+        _MISODE_VERSIONS_CACHE = _load_snapshot_versions()
+    if (found := _lookup_datapack_version(_MISODE_VERSIONS_CACHE, version)) is not None:
+        return found
 
-        with urllib.request.urlopen(
-            "https://raw.githubusercontent.com/misode/mcmeta/summary/versions/data.json"
-        ) as url:
-            data = json.load(url)
-            _MISODE_VERSIONS_CACHE = data
-
-    for v in _MISODE_VERSIONS_CACHE:
-        if v["id"] == version:
-            if 'data_pack_version' in v:
-                major = int(v["data_pack_version"])
-                minor = 0
-                if "data_pack_version_minor" in v:
-                    minor = int(v["data_pack_version_minor"])
-                return float(str(major) + "." + str(minor))
-            else:
-                raise ValueError(f"Version '{version}' does not have a data_pack_version.")
-                
-    raise ValueError(f"Version '{version}' not found in the misode/mcmeta data.")
+    raise ValueError(
+        f"Version '{version}' not found in bundled snapshot and online lookup failed. "
+        "Use 'rho.set_version(datapack=...)' instead."
+    )

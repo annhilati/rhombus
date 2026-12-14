@@ -1,3 +1,6 @@
+# IDEA: Should material become a core part of Rhombus, put all density function types (legacy ones too)
+#       in one module, noise and structs in others.
+
 from typing import ClassVar, Literal, Optional
 
 from beet.contrib.worldgen import WorldgenNoise

@@ -1,0 +1,58 @@
+name: Update Minecraft Versions Snapshot
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Weekly on Monday at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-snapshot:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Refresh mc_versions.json from misode/mcmeta
+        run: |
+          python - <<'EOF'
+          import json
+          import urllib.request
+
+          url = "https://raw.githubusercontent.com/misode/mcmeta/summary/versions/data.json"
+          with urllib.request.urlopen(url, timeout=15) as resp:
+              data = json.load(resp)
+
+          compact = [
+              {
+                  "id": v["id"],
+                  "data_pack_version": v["data_pack_version"],
+                  **({"data_pack_version_minor": v["data_pack_version_minor"]} if "data_pack_version_minor" in v else {}),
+              }
+              for v in data
+              if "data_pack_version" in v
+          ]
+
+          with open("rhombus/core/mc_versions.json", "w", encoding="utf-8") as f:
+              f.write(json.dumps(compact, indent=2) + "\n")
+          EOF
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet rhombus/core/mc_versions.json; then
+            echo "No changes to mc_versions.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rhombus/core/mc_versions.json
+          git commit -m "🤖 Update mc_versions.json"
+          git push

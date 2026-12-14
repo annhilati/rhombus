@@ -29,11 +29,21 @@ from rhombus.std.conditional import ast_parser as _ast_parser_mod
 _install(width=120, show_locals=True, suppress=[_syntax_mod, _ast_parser_mod])
 
 
+import sys as _sys
 import warnings as _warnings
 from rich.markup import escape as _escape
 
 def _warn(message, category, filename, lineno, file=None, line=None):
-    print(f"[bold #dc9650]Rhombus Warning\n╰─×[/] {_escape(str(message))}\n")
+    encoding = getattr(_sys.stdout, "encoding", None) or "utf-8"
+    prefix = "╰─×"
+    msg_text = str(message)
+    try:
+        prefix.encode(encoding)
+        msg_text.encode(encoding)
+    except (UnicodeEncodeError, LookupError):
+        prefix = "\\-x"
+        msg_text = msg_text.encode(encoding, errors="replace").decode(encoding, errors="replace")
+    print(f"[bold #dc9650]Rhombus Warning\n{prefix}[/] {_escape(msg_text)}\n")
 
 _warnings.showwarning = _warn
 
