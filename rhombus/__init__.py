@@ -18,14 +18,15 @@ from rhombus._prelude import *
 
 from rhombus.runtime import rho
 
-from rhombus.library import vanilla as _vanilla
-rho.require({_vanilla: ...})
+rho.require({vanilla: ...})
 
 
 # Convenience when importing *
 from rich import print
 from rich.traceback import install as _install
-_install(width=120, show_locals=True)
+from rhombus.core import syntax as _syntax_mod
+from rhombus.std.conditional import ast_parser as _ast_parser_mod
+_install(width=120, show_locals=True, suppress=[_syntax_mod, _ast_parser_mod])
 
 
 import warnings as _warnings
@@ -35,3 +36,15 @@ def _warn(message, category, filename, lineno, file=None, line=None):
     print(f"[bold #dc9650]Rhombus Warning\n╰─×[/] {_escape(str(message))}\n")
 
 _warnings.showwarning = _warn
+
+from rhombus._beet import beet_default
+
+from rhombus.core.syntax import (
+    install_syntax_hook as _install_syntax_hook,
+    rewrite_main_if_needed as _rewrite_main_if_needed,
+    warn_if_unrewritten_beet_plugin as _warn_if_unrewritten_beet_plugin,
+)
+
+_install_syntax_hook()
+_warn_if_unrewritten_beet_plugin()
+_rewrite_main_if_needed()

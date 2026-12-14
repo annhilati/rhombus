@@ -37,9 +37,11 @@ class Condition:
     def __bool__(self) -> bool:
         if (fallback := self._truthy_eval_fallback) is not None:
             return fallback()
+        import sys
+        beet_hint = " (If you are running via Beet, add 'require: [rhombus]' to your beet.yaml.)" if "beet" in sys.modules else ""
         raise TypeError(
             "A Condition cannot be evaluated as a boolean directly outside of a Density-dependent if-statement context. "
-            "If you meant to compare Densities, this only works for == and !=."
+            f"If you meant to compare Densities, this only works for == and !=.{beet_hint}"
         )
 
     def __and__(self, other: Condition) -> Condition:
