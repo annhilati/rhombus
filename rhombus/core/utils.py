@@ -266,6 +266,7 @@ class GlobalBinding[T]:
 _MISODE_VERSIONS_URL = "https://raw.githubusercontent.com/misode/mcmeta/summary/versions/data.json"
 _SNAPSHOT_VERSIONS_PATH = os.path.join(os.path.dirname(__file__), "mc_versions.json")
 _MISODE_VERSIONS_CACHE: list[dict] | None = None
+_ONLINE_FETCH_ATTEMPTED: bool = False
 
 
 def _load_snapshot_versions() -> list[dict]:
@@ -303,7 +304,7 @@ def _lookup_datapack_version(versions: list[dict], version: str) -> float | None
 
 
 def get_Minecraft_datapack_version(version: str, *, use_cache: bool = True) -> float:
-    global _MISODE_VERSIONS_CACHE
+    global _MISODE_VERSIONS_CACHE, _ONLINE_FETCH_ATTEMPTED
 
     # 1. Fast path: resolve from in-memory cache (seeded by the bundled snapshot)
     if use_cache:
@@ -312,13 +313,15 @@ def get_Minecraft_datapack_version(version: str, *, use_cache: bool = True) -> f
         if (found := _lookup_datapack_version(_MISODE_VERSIONS_CACHE, version)) is not None:
             return found
 
-    # 2. Online lookup for unknown versions or explicit cache bypass (use_cache=False)
-    online_data = _fetch_online_versions()
-    if online_data is not None:
-        _MISODE_VERSIONS_CACHE = online_data
-        if (found := _lookup_datapack_version(online_data, version)) is not None:
-            return found
-        raise ValueError(f"Version '{version}' not found in the misode/mcmeta data.")
+    # 2. Online lookup for unknown versions (at most once per process when use_cache=True) or explicit cache bypass
+    if not use_cache or not _ONLINE_FETCH_ATTEMPTED:
+        _ONLINE_FETCH_ATTEMPTED = True
+        online_data = _fetch_online_versions()
+        if online_data is not None:
+            _MISODE_VERSIONS_CACHE = online_data
+            if (found := _lookup_datapack_version(online_data, version)) is not None:
+                return found
+            raise ValueError(f"Version '{version}' not found in the misode/mcmeta data.")
 
     # 3. Offline fallback: retry bundled snapshot if use_cache=False bypassed step 1
     if _MISODE_VERSIONS_CACHE is None or not use_cache:

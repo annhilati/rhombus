@@ -39,9 +39,9 @@ def parse_version_specifier(spec: DatapackVersion | VersionString | VersionTuple
         return tuple(int(p) for p in spec.split("."))
     
     if isinstance(spec, (int, float)):
-        if is_game_version:
+        if is_game_version and isinstance(spec, float):
             try:
-                return parse_version_specifier(get_Minecraft_datapack_version(str(float(spec))))
+                return parse_version_specifier(get_Minecraft_datapack_version(str(spec)))
             except ValueError:
                 pass
         parts = parse_VersionString(str(float(spec)))
