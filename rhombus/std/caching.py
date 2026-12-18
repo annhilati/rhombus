@@ -203,6 +203,7 @@ def optimize(
     )
 
 
+# TODO: Check whether cache_where respects expensive nodes
 @macro
 def cache_where(
     df: AnyDensity,

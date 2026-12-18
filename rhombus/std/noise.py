@@ -4,7 +4,6 @@ __all__ = [
     "Noise",
     "noise",
     "random",
-    "random_seeded",
     "blended_noise",
     "shift",
     "shift_a",
@@ -279,15 +278,30 @@ def weird_scaled_sampler(
         ))
         
         
-# ======// Random Number Samplers //=============================================================//
+# ======// Random Number Sampler //==============================================================//
 
 
 @macro
-def random(a: AnyDensity = 0, b: AnyDensity = 1, *, uniform: bool = True, key: str = ...) -> Density:
-    """Returns a uniformly random number that is different for all coordinates.
+def random(
+    a: AnyDensity = 0,
+    b: AnyDensity = 1,
+    *,
+    seed_global: bool = False,
+    uniform: bool = False,
+    key: str = ...
+) -> Density:
+    """Returns a random number.
     
-    **ATTENTION:** Every call to this function produces a new independent random generator.
+    **ATTENTION:** Every call to this function produces a new independent random number generator.
     To use the same random generator twice without using a transient variable, set the `key` parameter equally.
+
+    Parameters:
+        a (density function): Minimum allowed value (approximately).
+        b (density function): Maximum allowed value (approximately).
+        seed_global (bool): Whether the value should be equal for all coordinates in a world.
+        uniform (bool): Whether the values should be distributed uniformly. Otherwise they
+            will follow a normal distribution with a standard deviation of `(b-a)/3`.
+        key (str): Identifier for the noise producing the random values.
     """
     # NOTE: The order of a and b is irrelevant
     key = key if key is not ... else str(uuid.uuid4()).replace("-", "")
@@ -295,7 +309,7 @@ def random(a: AnyDensity = 0, b: AnyDensity = 1, *, uniform: bool = True, key: s
         key = engine.IDENTIFIER_PREAMBLE + key
         
     # We sample a noise whose values differ significantly for each block without following a pattern
-    n = noise(Noise(0, [1], base_amplitude=1, normalize=True).named(key), xz_scale=1, y_scale=1)
+    n = noise(Noise(0, [1], base_amplitude=1, normalize=True).named(key), xz_scale=1 if not seed_global else 0, y_scale=1 if not seed_global else 0)
     
     sqrt2 = pymath.sqrt(2)
     
@@ -304,23 +318,6 @@ def random(a: AnyDensity = 0, b: AnyDensity = 1, *, uniform: bool = True, key: s
         # We perform Inverse Transform Sampling to redistribute the random values uniformly.
         return a + (b - a) * (1/2 + (math.distributions.erf(3/sqrt2 * n)) / (2 * pymath.erf(3/sqrt2)))
     return a + (b - a) * (0.5 * n + 0.5)
-
-
-@macro
-def random_seeded(a: AnyDensity = 0, b: AnyDensity = 1, *, key: str = ...) -> Density:
-    """Creates a random value that is equal for all coordinates in a world. 
-    
-    Values are approximately between `a` and `b` and follow a normal distribution
-    with a standard deviation of `(b-a) * 1/3`.
-    
-    **ATTENTION:** Every call to this function produces a new seed-random.
-    To use the same seed-random twice without using a transient variable, set the `key` parameter equally.
-    """
-    # NOTE: The order of a and b is irrelevant
-    key = key if key is not ... else str(uuid.uuid4()).replace("-", "")
-    if not ":" in key:
-        key = engine.IDENTIFIER_PREAMBLE + key
-    return a + (b - a) * noise(Noise(1, [1], base_amplitude=1, normalize=True).named(key), xz_scale=0, y_scale=0)#
 
 
 # ======// Cellular Noise //=====================================================================//
@@ -333,10 +330,11 @@ def cellular_noise(
     *,
     dim: Literal["xz", "xyz"] = "xz",
     mode: Literal["distance", "value"] = "value",
+    value_mask: AnyDensity = random(-1, 1),
     jitter: float = 0.9,
     upscale_cell_size: int = 1,
 ) -> Density:
-    """Samples a jittered Worley / Voronoi Noise.
+    """Samples a jittered cellular Noise.
 
     Parameters:
         scale (int): Average diameter of a cell.
@@ -344,6 +342,7 @@ def cellular_noise(
         return_type ("distance" | "value"): Whether the sampled value is the relative distance to the cell center or the cell's value.
         jitter (float between 0 and 1): What portion of the scale cell centers can deviate.
         upscale_cell_size (int): Reduces the number of samples to increase performance, but in trade for a loss of precision.
+        value_mask (density function): Underlying density function that determines the cell's values when `mode` is `"value"`.
     """
     from rhombus.std import coords # avoid circular import
 
@@ -358,9 +357,8 @@ def cellular_noise(
         random(-1, 1, uniform=False),
         random(-1, 1, uniform=False)
     )
-    val_random = random(-1, 1, uniform=True)
 
-    def nn_upscale(df: Density, cx: int, cy: int, cz: int) -> Density:
+    def sample_grid_cell(df: Density, cx: int, cy: int, cz: int) -> Density:
         if cx == 1 and cy == 1 and cz == 1:
             return df
         return caching.upscale(
@@ -386,10 +384,10 @@ def cellular_noise(
     
     def get_jitter(r: Density, cx: AnyDensity, cy: AnyDensity, cz: AnyDensity) -> Density:
         raw = coords.domain_pin(r, x=cx, y=cy, z=cz) # No caching since it would be bypassed
-        return nn_upscale(math.clamp(raw * 2.5, -1.0, 1.0) * max_jitter, cell_xz, cell_y, cell_xz)
+        return sample_grid_cell(math.clamp(raw * 2.5, -1.0, 1.0) * max_jitter, cell_xz, cell_y, cell_xz)
 
     # Pre-partition cell origins so all 9 / 27 neighbor lookups share the floor division
-    base = coords_cached.map(lambda vc: Density.partitioned(nn_upscale((vc // scale) * scale, cell_xz, cell_y, cell_xz)))
+    base = coords_cached.map(lambda vc: Density.partitioned(sample_grid_cell((vc // scale) * scale, cell_xz, cell_y, cell_xz)))
 
     distances_sq: list[Density] = []
     cell_values: list[Density] = []
@@ -415,7 +413,7 @@ def cellular_noise(
                 distances_sq.append(dist_sq)
 
                 if mode == "value":
-                    val = nn_upscale(coords.domain_pin(val_random, x=center.u, y=0, z=center.v), cell_xz, cell_y, cell_xz)
+                    val = sample_grid_cell(coords.domain_pin(value_mask, x=center.u, y=0, z=center.v), cell_xz, cell_y, cell_xz)
                     cell_values.append(Density.partitioned(val))
                     
     else:
@@ -442,7 +440,7 @@ def cellular_noise(
                     distances_sq.append(dist_sq)
 
                     if mode == "value":
-                        val = nn_upscale(coords.domain_pin(val_random, x=center.x, y=center.y, z=center.z), cell_xz, cell_y, cell_xz)
+                        val = sample_grid_cell(coords.domain_pin(value_mask, x=center.x, y=center.y, z=center.z), cell_xz, cell_y, cell_xz)
                         cell_values.append(Density.partitioned(val))
 
     min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
@@ -459,6 +457,6 @@ def cellular_noise(
 
     out_y_cell = 64 if dim == "xz" else upscale_cell_size
     if upscale_cell_size > 1 or dim == "xz":
-        res = nn_upscale(res, upscale_cell_size, out_y_cell, upscale_cell_size)
+        res = sample_grid_cell(res, upscale_cell_size, out_y_cell, upscale_cell_size)
 
-    return res
+    return caching.cache_where(res, targets=[value_mask])
