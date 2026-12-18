@@ -7,6 +7,7 @@
     --md-typeset-color: hsl(60, 0%, 93%);
     --md-code-bg-color: hsl(226, 22%, 11%);
     --md-default-bg-color: #0c0d0f;
+    /* --md-typeset-a-color: #8874df; */
 
     /* Code highlighting */
     --md-code-hl-string-color: #e6b96d;

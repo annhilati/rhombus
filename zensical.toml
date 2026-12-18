@@ -13,6 +13,8 @@ nav = [
         ]},
         {"Guides" = [
             "guides/naming.md",
+            "guides/versioning.md",
+            "guides/conditionality.md",
         ]},
         {"Reference" = [
             # "get-started/extensions.md",

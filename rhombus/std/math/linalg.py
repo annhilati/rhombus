@@ -34,8 +34,12 @@ from rhombus.std import math
 # ======// Vectors //============================================================================//
 
 
+# TODO: Enable RhombusObject for all classes here
 class DensityVector:
-    """The **`DensityVector`** type represents a mathematical vector described by multiple density functions."""
+    """The **`DensityVector`** type represents a mathematical vector described by multiple density functions.
+    
+    **NOTE:** The first index is `0`, so the first value must be accessed via `vec[0]`, not through `vec[1]`.
+    """
     values: tuple[Density, ...]
     _fixed_dims: ClassVar[int | None] = None
 
@@ -58,6 +62,9 @@ class DensityVector:
                 f"{type(self).__name__} requires {self._fixed_dims} dimensions, got {len(self.values)}"
             )
 
+    def named(self, identifier: str):
+        return DensityVector(d.named(identifier + "_" + str(i)) for i, d in enumerate(self.values))
+
     @property
     def dims(self) -> int:
         return len(self)
@@ -74,9 +81,9 @@ class DensityVector:
     def __repr__(self) -> str:
         return f"{type(self).__name__}({', '.join(repr(d) for d in self.values)})"
 
-    def map(self, df: Callable[[Density], Density]) -> Self:
+    def map(self, f: Callable[[Density], Density]) -> Self:
         """Transforms each value of the vector separately."""
-        return type(self)(df(d) for d in self.values)
+        return type(self)(f(d) for d in self.values)
     
     @classmethod
     def splat(cls, df: AnyDensity, dims: int | None = None) -> Self:
@@ -234,7 +241,10 @@ def norm(vec: DensityVector) -> Density:
 
 
 class DensityMatrix:
-    """The **`DensityMatrix`** type represents a mathematical matrix described by multiple density functions."""
+    """The **`DensityMatrix`** type represents a mathematical matrix described by multiple density functions.
+    
+    **NOTE:** The first index is `0`, so the first row must be accessed via `mat[0]`, not through `mat[1]`.
+    """
     rows: tuple[DensityVector, ...]
     _fixed_dims: ClassVar[int | None] = None
     _row_type: ClassVar[type[DensityVector]] = DensityVector

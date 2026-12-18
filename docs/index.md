@@ -16,21 +16,5 @@ In addition, the difficulty of density functions goes beyond mere development kn
 *Rhombus* [ˈʁɔmbʊs] is an SDK that facilitates some of these aspects, primarily designed to speed up the work process when you already know what you are doing.
 
 !!! info "Beet Interoperability"
-    Rhombus is built on the Python-based datapack toolkit [Beet](https://github.com/mcbeet/beet). File handling and the integrated developing tools use it, but you are not required to use the Beet pipeline itself for your projects.
+    Rhombus is built on the datapack and resourcepack framework [Beet](https://github.com/mcbeet/beet) where it facilitates a lot of file handling. While absolutely not needed, it is recommended to use it with Rhombus.
 
-<h2>So ... What are the keywords?</h2>
-
-<h4>Main Advantages</h4>
-
-- 📦 **Object-oriented Design**<br>
-Full use of Python’s object model for composing, reusing, and structuring density functions.
-- 📝 **Native Comments**<br>
-Since Python code is in use, comments work naturally without any custom syntax.
-- 📖 **Integrated Documentation**<br>
-Functions and classes provide docstrings describing behavior, parameters, and usage.
-- ⚡ **Performance Optimization**<br>
-Recurring expressions and resource intense operations can be cached automatically.
-- 🗄️ **Macro Library**<br>
-Growing collection of macros for common patterns and complex operations, reducing boilerplate and improving readability.
-- 🔀 **Multi-Version Compilation**<br>
-While Rhombus follows an up-to-date-first approach, density functions can be compiled for older versions too. The most optimal implementation for each version is chosen automatically.

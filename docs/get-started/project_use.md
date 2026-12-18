@@ -7,6 +7,10 @@ title: Use Rhombus in Datapack Projects
 
 In this article, we will show a few ways to integrate Rhombus into your datapack projects.
 
+!!! note
+    For now, we'll skip over everything related to versioning. If your project is based on an older version,
+    or if you want to support multiple versions, be sure to read about [Versioning](../guides/versioning.md) too before you get started.
+
 In Rhombus, all ressources that somehow represent datapack files inherit from the `RhombusObject` class, which declares a `.build()` method
 and provides the `.compile()` and `.implement()` methods.
 
