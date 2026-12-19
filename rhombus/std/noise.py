@@ -322,7 +322,7 @@ def random(
 
 # ======// Cellular Noise //=====================================================================//
 
-
+# IDEA: Make noises like this configuration classes like Noise with a .sample method?
 # Original implementation by Annhilati
 @macro
 def cellular_noise(
@@ -333,6 +333,7 @@ def cellular_noise(
     value_mask: AnyDensity = random(-1, 1),
     jitter: float = 0.9,
     upscale_cell_size: int = 1,
+    key: str = ...
 ) -> Density:
     """Samples a jittered cellular Noise.
 
@@ -343,6 +344,7 @@ def cellular_noise(
         jitter (float between 0 and 1): What portion of the scale cell centers can deviate.
         upscale_cell_size (int): Reduces the number of samples to increase performance, but in trade for a loss of precision.
         value_mask (density function): Underlying density function that determines the cell's values when `mode` is `"value"`.
+        key (str): Identifier for the noises producing the jitter.
     """
     from rhombus.std import coords # avoid circular import
 
@@ -353,9 +355,9 @@ def cellular_noise(
 
     # New randoms for all axes. Deactivate uniform to save performance
     jitter_random = math.linalg.DensityVec3(
-        random(-1, 1, uniform=False),
-        random(-1, 1, uniform=False),
-        random(-1, 1, uniform=False)
+        random(-1, 1, uniform=False, key=key + "_0" if key is not ... else ...),
+        random(-1, 1, uniform=False, key=key + "_1" if key is not ... else ...),
+        random(-1, 1, uniform=False, key=key + "_2" if key is not ... else ...)
     )
 
     def sample_grid_cell(df: Density, cx: int, cy: int, cz: int) -> Density:
