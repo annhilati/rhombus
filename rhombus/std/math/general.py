@@ -5,19 +5,20 @@ __all__ = [
     "NaN",
     "e",
     "constant",
+    "sum",
+    "prod",
     "add",
     "sub",
     "mul",
     "div",
     "squeeze",
-    "lerp",
     "neg",
     "abs",
     "sqrt",
     "pow",
     "log",
-    "sum",
-    "prod",
+    "lerp",
+    "remap",
     "clamp",
     "min",
     "max",
@@ -33,9 +34,6 @@ __all__ = [
     "sign",
     "monus",
     "spline",
-    "sample_spline_points",
-    "poly_spline_points",
-    "spline_points_to_cubics",
     "smoothstep",
 ]
 
@@ -167,19 +165,6 @@ def reciprocal(df: AnyDensity) -> Density:
 
 
 @macro
-def lerp(first: AnyDensity, second: AnyDensity, alpha: AnyDensity) -> Density:
-    """Performs linear interpolation between two values.
-    Returns the value that is to `first` and `second` as `alpha` is to `0` and `1`.
-    """
-    @implementation(until=111)
-    def lerp():
-        return first + alpha * (second - first)
-    @implementation
-    def lerp():
-        return Density(vt.lerp(alpha=alpha.build(), first=first.build(), second=second.build()))
-
-
-@macro
 def squeeze(df: AnyDensity) -> Density:
     return Density(vt.squeeze(df.build()))
 
@@ -237,20 +222,49 @@ def pow(base: AnyDensity, exponent: AnyDensity) -> Density:
 
 @macro
 def sqrt(df: AnyDensity) -> Density:
-    "Calculates the square root of the input."
-    @implementation(since=111)
+    """Calculates the square root of the input.
+    
+    **INFO:** Only available in datapack versions starting with 113.
+    In versions before that, use `math.expensive.sqrt()` for an expensive approximation.
+    """
+    @implementation(since=113)
     def sqrt():
         return Density(vt.sqrt(df.build()))
 
 
 @macro
 def log(df: AnyDensity, *, base: AnyDensity = e) -> Density:
-    "Calculates the logarithm of the input to an arbitrary base."
-    @implementation(since=111)
+    """Calculates the logarithm of the input to an arbitrary base.
+    
+    **INFO:** Only available in datapack versions starting with 113.
+    In versions before that, use `math.expensive.ln()` for an expensive approximation.
+    """
+    @implementation(since=113)
     def log():
         if base.AST == Density(e).AST:
             return Density(vt.log(df.build()))
         return Density(vt.log(df.build())) / Density(vt.log(base.build()))
+
+
+@macro
+def lerp(first: AnyDensity, second: AnyDensity, alpha: AnyDensity) -> Density:
+    """Performs linear interpolation between two values.
+    Returns the value that is to `first` and `second` as `alpha` is to `0` and `1`.
+    """
+    @implementation(until=111)
+    def lerp():
+        return first + alpha * (second - first)
+    @implementation
+    def lerp():
+        return Density(vt.lerp(alpha=alpha.build(), first=first.build(), second=second.build()))
+
+
+@macro
+def remap(df: AnyDensity, input_anchors: tuple[AnyDensity, AnyDensity], output_anchors: tuple[AnyDensity, AnyDensity]) -> Density:
+    """Linearly transforms a density function using two anchor points."""
+    if input_anchors[0].AST == input_anchors[1].AST or output_anchors[0].AST == output_anchors[1].AST:
+        raise ValueError("Anchors must be distinct")
+    return lerp(first=output_anchors[0], second=output_anchors[1], alpha=(df - input_anchors[0]) / (input_anchors[1] - input_anchors[0]))
 
 
 # ======// Ordering //===========================================================================//
@@ -491,7 +505,7 @@ def spline(
 ) -> Density:
     """Computes the value of a cubic spline for the input.
 
-    The values for the points represent in order: `location`, `value` and `derivative`.
+    The values of the points represent in order: `location`, `value` and `derivative`.
 
     For values beyond the outermost spline points, the value of the nearest spline point is returned.
 
@@ -500,6 +514,8 @@ def spline(
     inputs equal to or greather than the location, values leaving the second
     defined values will be returned. ("first" and "second" refer to the order of their
     **definition** in `points`).
+
+    **TIP:** Refer to `math.splines` to see advanced functions for working with splines.
     
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#spline) • [Wikipedia](https://en.wikipedia.org/wiki/Cubic_Hermite_spline)
@@ -515,10 +531,6 @@ def spline(
 
     ast_points = [convert_point(p) for p in points]
     return Density(vt.spline(vt.SplineConfig(input.build(), ast_points)))
-
-
-# Redirect imports
-from rhombus.std.math.splines import sample_spline_points, poly_spline_points, spline_points_to_cubics
 
 
 @macro

@@ -4,7 +4,7 @@ __all__ = ["flatten", "extrude_heightmap"]
 
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
-from rhombus.std import coords
+from rhombus.std import coords, math
 
 
 @macro
@@ -26,7 +26,7 @@ def extrude_heightmap(
     value_anchors: tuple[float, float],
     height_anchors: tuple[float, float],
 ) -> Density:
-    """Evaluates a 3D density field by extruding a 2D heightmap along the Y-axis.
+    """Creates a 3D density field by extruding a 2D heightmap along the Y-axis.
 
     This macro performs a linear remapping of the heightmap values from an
     input range to an output altitude range, then subtracts the current
@@ -40,13 +40,4 @@ def extrude_heightmap(
         value_anchors (tuple[float, float]): Two different values of the heightmap.
         height_anchors (tuple[float, float]): Heights the two `value_anchors` will be mapped to.
     """
-    if value_anchors[0] == value_anchors[1] or height_anchors[0] == height_anchors[1]:
-        raise ValueError("Anchors must be distinct")
-    return (
-        height_anchors[0]
-        + (heightmap - value_anchors[0])
-        * (
-            (height_anchors[1] - height_anchors[0])
-            / (value_anchors[1] - value_anchors[0])
-        )
-    ) - coords.y()
+    return math.remap(heightmap, value_anchors, height_anchors) - coords.y()
