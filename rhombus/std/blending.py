@@ -7,9 +7,10 @@ from rhombus.library.vanilla import types as vt
 
 @macro
 def beardifier() -> Density:
-    """Adds [beards](https://minecraft.wiki/w/Structure_definition) for structures.
-    Its value is already added to `final_density` in the noise settings by the game.
-    Adding more instances manually increases the beards' size.
+    """Adds [beards](https://minecraft.wiki/w/Structure_definition) to structures.
+
+    **NOTE:** Its value is added to the `final_density` noise router automatically.
+    Adding more instances additionally increases the beards' size.
 
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#beardifier)
@@ -19,7 +20,7 @@ def beardifier() -> Density:
 
 @macro
 def blend_alpha() -> Density:
-    """Gets the alpha (weight) value used for blending old and new chunks.
+    """Returns the weight value used for blending with chunks generated in 1.17.1 or earlier.
 
     Returns the blending weight dynamically based on the current position relative to chunks generated in older versions. 
     The value lies within the range `[0.0, 1.0]` and determines how strongly the terrain should interpolate. 
@@ -32,24 +33,10 @@ def blend_alpha() -> Density:
 
 
 @macro
-def blend_density(df: AnyDensity) -> Density:
-    """Applies terrain blending transformations to an underlying density function.
-
-    Takes a target density function `df` and modifies its output near the borders of chunks generated in older versions.
-    This ensures that terrain features like caves or mountains smoothly transition and stitch together with the old terrain.
-    If the current block is not near an old chunk border, this simply returns the unmodified value of the input density function.
-
-    ---
-    [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#blend_density)
-    """
-    return Density(vt.blend_density(df.build()))
-
-
-@macro
 def blend_offset() -> Density:
-    """Gets the height offset used for blending old and new terrain.
+    """Returns the height offset used for blending with chunks generated in 1.17.1 or earlier.
 
-    Calculates the positional shift necessary to align new terrain generation with the height of bordering chunks from older versions. 
+    Calculates the positional shift necessary to align new terrain generation with the height of bordering old chunks. 
     This prevents sharp, unnatural cliffs at chunk borders by raising or lowering the terrain appropriately. 
     Far away from old chunk borders, this produces a constant value of `0.0`.
 
@@ -57,3 +44,20 @@ def blend_offset() -> Density:
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#blend_offset)
     """
     return Density(vt.blend_offset())
+
+
+@macro
+def blend_density(df: AnyDensity) -> Density:
+    """Applies terrain blending transformations to a density function to blend with chunks generated in 1.17.1 or earlier.
+
+    Takes a target density function and modifies its output near the borders of old chunks.
+    This ensures that terrain features like caves or mountains smoothly transition and stitch together with the old terrain.
+    If the current block is not near an old chunk border, this simply returns the unmodified value of the input density function.
+
+    In contrast to `blend_alpha()` and `blend_offset()`, this is used to finely blend 3-dimensional structures,
+    while the former are used to blend on a 2-dimensional macroscopic scale.
+
+    ---
+    [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#blend_density)
+    """
+    return Density(vt.blend_density(df.build()))

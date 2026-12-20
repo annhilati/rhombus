@@ -11,6 +11,7 @@ from rhombus.engine.utils import (
     TRUE_CACHES,
     CACHE_LIKES,
     EXPENSIVE_NODES,
+    DONT_CACHE_INSIDE,
     generate_identifier,
     unwrap_nested_references,
 )
@@ -175,7 +176,8 @@ def _count_cacheable_occurrences(root: DatapackNode) -> dict[DatapackNode, int]:
         if isinstance(value, DatapackNode):
             counts[value] = counts.get(value, 0) + 1
             # Skip fields whose evaluation context bypasses caches so unreachable uses don't inflate counts
-            blocked_fields = EXPENSIVE_NODES.get(type(value))(value) if EXPENSIVE_NODES.get(type(value)) is not None and isinstance(value, DensityFunction) else ()
+            no_cache_lookup = DONT_CACHE_INSIDE.get(type(value))
+            blocked_fields = no_cache_lookup(value) if no_cache_lookup is not None and isinstance(value, DensityFunction) else ()
             for field_name, field_value in value.fields.items():
                 if field_name not in blocked_fields:
                     collect(field_value)
@@ -244,7 +246,8 @@ def optimize_density_function(
 
             # Only block caching in specific fields that switch to an isolated context (e.g. domain_warp.input),
             # keeping sibling fields evaluated in the outer context (e.g. offset_x/y/z) cacheable.
-            no_cache_fields = EXPENSIVE_NODES.get(type(value))(value) if EXPENSIVE_NODES.get(type(value)) is not None else ()
+            no_cache_lookup = DONT_CACHE_INSIDE.get(type(value))
+            no_cache_fields = no_cache_lookup(value) if no_cache_lookup is not None else ()
 
             current_fields = value.fields
             new_fields = {

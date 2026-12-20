@@ -120,6 +120,7 @@ class Density(RhombusObject):
         return Density(Deferred.fabricate(build_reference, repr=repr))
 
 
+    # IDEA: Could lowkey become a property like Matrix.T
     @classmethod
     def partitioned(cls, value: AnyDensity) -> Density:
         """Creates a new `Density` object which value will be compiled to a separate file.

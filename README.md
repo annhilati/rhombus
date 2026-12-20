@@ -6,8 +6,6 @@
     <a href="https://pypi.org/project/rhombus/"><img alt="Static Badge" height="38" src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/compact-minimal/available/pypi_vector.svg"></a>
 </h1>
 
-<!-- <h1 align="center"><sub><img src="docs/images/logo.svg" height="35"></sub> Rhombus <sub><img src="docs/images/logo.svg" height="35"></sub></h1>
-<p align="center">The Python-embedded Domain Specific Language for Minecraft Terrain Generation</p> -->
 <p align="center">
     <a href="#"><img alt="Static Badge" src="https://img.shields.io/badge/Python 3.14+-x?style=for-the-badge&logo=python&logoColor=ffffff&labelColor=4c75a9&color=161926"></a>
     <a href="#"><img alt="Static Badge" src="https://img.shields.io/badge/Beet-x?style=for-the-badge&logo=python&logoColor=ffffff&labelColor=b90d38&color=161926"></a>
@@ -35,7 +33,7 @@ Growing collection of macros for common patterns and complex operations, reducin
 - 🔀 **Multi-Version Compilation**<br>
 While Rhombus follows an up-to-date-first approach, density functions can be compiled for older versions too. The most optimal implementation for each version is chosen automatically.
 
-## Features
+<!-- ## Features
 
 #### 🧩 Expressive DSL & Multi-Version Engine
 - **Pythonic Syntax & Operator Overloading** – Compose density functions naturally with `+`, `-`, `*`, `/`, `**`, `//` and `%`.
@@ -58,11 +56,11 @@ Built-in node definitions, serialization, and DSL helpers for major worldgen mod
 `More Density Functions`, `Lithostitched`, `Tectonic`, `En-sityFunctions`, `ikbLib`.
 
 #### 🖥️ Rhombus Preview (WiP)
-A lightweight local web preview powered by **Deepslate** with live file-watching to inspect density functions, splines, and modded worldgen in real time.
+A lightweight local web preview powered by **Deepslate** with live file-watching to inspect density functions, splines, and modded worldgen in real time. -->
 
 ## Impressions
 ```sh
-pip install rhombus
+pip install --pre rhombus
 ```
 
 ```py
@@ -208,7 +206,7 @@ The easiest way to support the Rhombus project is to propagate its use in your p
 <details>
 <summary>Show</summary>
 
-- gegy – for their improvements to the worldgeneration system, and for consulting the community on the matter
+- gegy – for their improvements to the world generation system, and for consulting the community on the matter
 - abkwreu – for inspiring me to explore how syntactic conditionality can be implemented
 - AtronixMH48 – for testing out Rhombus in it's early stages
 

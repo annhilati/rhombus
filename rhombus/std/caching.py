@@ -1,3 +1,5 @@
+# Rename this module to 'performance' or 'optimization'?
+
 __all__ = [
     "cache",
     "cache_2d",
@@ -181,6 +183,7 @@ def upscale(
         ))
 
 
+# TODO: In the face of constant folding and DCE this name might be misleading. e.g. 'auto_cache', 'memoize' or 'deduplicate'
 @macro
 def optimize(
     df: AnyDensity,
@@ -203,7 +206,7 @@ def optimize(
     )
 
 
-# TODO: Check whether cache_where respects expensive nodes
+# TODO: Check whether cache_where respects expensive nodes. Generally, it should share the architecture of caching.optimize()
 @macro
 def cache_where(
     df: AnyDensity,

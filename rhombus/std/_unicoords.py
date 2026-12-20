@@ -26,7 +26,7 @@ This creates a binary signal that can be detected and reused.
 A second modulo operation is applied, but only *after* adding an offset. Because floating-
 point rounding occurs at multiple internal stages, the same mathematical value may round
 differently depending on where the precision loss happens. This produces repeating
-intervals (“stripes”) in space.
+intervals ("stripes") in space.
 
 Each stripe has twice the width of the previous one. By stacking these stripes and
 conditionally inverting the accumulated result at each scale, then adding a constant,
@@ -52,13 +52,13 @@ from rhombus.std.builtin.density import Density
 from rhombus.std import math, conditional, noise, caching
 
 
-_coord_stripe_noise = noise.Noise(78, [1])
-_coord_quad_noise = noise.Noise(88, [1])
-_coord_base = Density(caching.flat_cache(
+coord_stripe_noise = noise.Noise(78, [1])
+coord_quad_noise = noise.Noise(88, [1])
+coord_base = Density(caching.flat_cache(
     caching.cache_2d(
         -1
         * noise.noise(
-            noise=_coord_stripe_noise,
+            noise=coord_stripe_noise,
             xz_scale=2**-52,
             y_scale=0,
             shift_x=1.01,
@@ -71,12 +71,12 @@ _coord_base = Density(caching.flat_cache(
 
 def coord_component(
     shift_x: float, shift_z: float, quad_shift_x: float, quad_shift_z: float
-):
+) -> Density:
     innermost = conditional.range_choice(
         input=(
-            _coord_base
+            coord_base
             + noise.noise(
-                noise=_coord_stripe_noise,
+                noise=coord_stripe_noise,
                 xz_scale=2**-55,
                 y_scale=0,
                 shift_x=shift_x,
@@ -93,13 +93,13 @@ def coord_component(
     value = innermost
     for i in range(25):
         value = math.add(
-            2**i if 2**i < 1_000_000 else (math.mul(65536.0, 2**i / 65536.0 if i != 24 else -(2**i) / 65536.0)),
+            2**i if i != 24 else -(2**i),
             math.mul(
                 conditional.range_choice(
                     input=(
-                        _coord_base
+                        coord_base
                         + noise.noise(
-                            noise=_coord_stripe_noise,
+                            noise=coord_stripe_noise,
                             xz_scale=2 ** (-56 - i),
                             y_scale=0,
                             shift_x=shift_x,
@@ -119,7 +119,7 @@ def coord_component(
     outermost_mul = math.mul(
         conditional.range_choice(
             input=noise.noise(
-                noise=_coord_quad_noise,
+                noise=coord_quad_noise,
                 xz_scale=2**-25,
                 y_scale=0,
                 shift_x=quad_shift_x,

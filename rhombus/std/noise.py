@@ -330,8 +330,8 @@ def cellular_noise(
     *,
     dim: Literal["xz", "xyz"] = "xz",
     mode: Literal["distance", "value"] = "value",
-    value_mask: AnyDensity = random(-1, 1),
     jitter: float = 0.9,
+    cell_value_mask: AnyDensity = random(-1, 1),
     upscale_cell_size: int = 1,
     key: str = ...
 ) -> Density:
@@ -342,8 +342,8 @@ def cellular_noise(
         dim ("xz" | "xyz"): Whether to sample the noise only in the horizontal plane or in all three dimensions.
         return_type ("distance" | "value"): Whether the sampled value is the relative distance to the cell center or the cell's value.
         jitter (float between 0 and 1): What portion of the scale cell centers can deviate.
+        cell_value_mask (density function): Underlying density function that determines the cell's values when `mode` is `"value"`.
         upscale_cell_size (int): Reduces the number of samples to increase performance, but in trade for a loss of precision.
-        value_mask (density function): Underlying density function that determines the cell's values when `mode` is `"value"`.
         key (str): Identifier for the noises producing the jitter.
     """
     from rhombus.std import coords # avoid circular import
@@ -415,7 +415,7 @@ def cellular_noise(
                 distances_sq.append(dist_sq)
 
                 if mode == "value":
-                    val = sample_grid_cell(coords.domain_pin(value_mask, x=center.u, y=0, z=center.v), cell_xz, cell_y, cell_xz)
+                    val = sample_grid_cell(coords.domain_pin(cell_value_mask, x=center.u, y=0, z=center.v), cell_xz, cell_y, cell_xz)
                     cell_values.append(Density.partitioned(val))
                     
     else:
@@ -442,7 +442,7 @@ def cellular_noise(
                     distances_sq.append(dist_sq)
 
                     if mode == "value":
-                        val = sample_grid_cell(coords.domain_pin(value_mask, x=center.x, y=center.y, z=center.z), cell_xz, cell_y, cell_xz)
+                        val = sample_grid_cell(coords.domain_pin(cell_value_mask, x=center.x, y=center.y, z=center.z), cell_xz, cell_y, cell_xz)
                         cell_values.append(Density.partitioned(val))
 
     min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
@@ -461,4 +461,4 @@ def cellular_noise(
     if upscale_cell_size > 1 or dim == "xz":
         res = sample_grid_cell(res, upscale_cell_size, out_y_cell, upscale_cell_size)
 
-    return caching.cache_where(res, targets=[value_mask])
+    return caching.cache_where(res, targets=[cell_value_mask])

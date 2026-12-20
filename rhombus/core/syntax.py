@@ -1,5 +1,5 @@
 # Enabling special behaviour for if/elif/else and with statements as Python wouldn't
-# allow it on its own # is maintained by Annhilati with the help of a Google Gemini language model. 
+# allow it on its own is maintained by Annhilati with the help of a Google Gemini language model. 
 # We plan to proofread the code and add comprehensive explanations to it in the future.
 # Shame on us as long as that hasn't happened yet
 

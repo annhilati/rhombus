@@ -66,13 +66,15 @@ df = Density(5) + Density(2)
 files = df.compile("my_pack:density")
 
 for identifier, file in files:
-    file_data = file.data # normally this is a dictionary, as datapack files are JSON,
-                          # however number-literal density functions or
-                          # datapack files from mods might have different types
+    file_data = file.data 
+        # normally this is a dictionary, as datapack files are JSON,
+        # however number-literal density functions or
+        # datapack files from mods might have different types
     
-    scope = file.scope # this is essentially the registry path which the files belongs to
-                       # for example, for WorldgenDensityFunction this is (worldgen, density_function)
-                       # the scope attribute has the type tuple[str, ...] | Mapping[int, tuple[str, ...]]
+    scope = file.scope
+        # this essentially is the registry path which the files belongs to
+        # for example, for WorldgenDensityFunction this is (worldgen, density_function)
+        # the scope attribute has the type tuple[str, ...] | Mapping[int, tuple[str, ...]]
 
     print(identifier, file_data, scope)
 ```

@@ -499,11 +499,10 @@ def monus(minuend: AnyDensity, subtrahend: AnyDensity):
 # ======// Splines //============================================================================//
 
 
+# TODO: Move to math.splines?
 @macro
-def spline(
-    input: AnyDensity, points: list[tuple[float, AnyDensity, float]]
-) -> Density:
-    """Computes the value of a cubic spline for the input.
+def spline(input: AnyDensity, points: list[tuple[float, AnyDensity, float]]) -> Density:
+    """Computes the value for a density function on a cubic spline.
 
     The values of the points represent in order: `location`, `value` and `derivative`.
 

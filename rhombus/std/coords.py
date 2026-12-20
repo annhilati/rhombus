@@ -19,7 +19,7 @@ __all__ = [
 
 from typing import Literal, Optional
 
-from rhombus.library.vanilla.types import VerticalAnchor
+from rhombus.library.vanilla.types import VerticalAnchor # re-export
 from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
@@ -152,10 +152,10 @@ def distance_to_point(
 
 @macro
 def find_top_surface(
-    density: AnyDensity, start: AnyDensity = 320, stop: int = -64, step_size: int = 1
+    df: AnyDensity, start: AnyDensity = 320, stop: int = -64, step_size: int = 1
 ) -> Density:
     """Returns the topmost Y-coordinate in the column with the current X and Z-coordinates
-    where the given `density` evaluates to a value greater than `0`.
+    where the given density function evaluates to a value greater than `0`.
 
     The search starts at the Y-coordinate evaluated by `start` (rounded down to the nearest
     multiple of `step_size`) and steps downwards by `step_size` until it reaches `stop`.
@@ -168,7 +168,7 @@ def find_top_surface(
     @implementation(since=82)
     def find_top_surface():
         return Density(
-            vt.find_top_surface(density.build(), upper_bound=start.build(), lower_bound=stop, cell_height=step_size)
+            vt.find_top_surface(df.build(), upper_bound=start.build(), lower_bound=stop, cell_height=step_size)
         )
 
 
@@ -342,7 +342,7 @@ def domain_shift(df: AnyDensity, *, dx: AnyDensity = 0, dy: AnyDensity = 0, dz: 
     such that computation context does not leave discrete block coordinates.
     
     **NOTE:** Caching inside of `domain_shift` does not work, because it uses
-    a new isolated evaluation context that bypasses caches.
+    an isolated evaluation context that bypasses caches.
     """
     @implementation(since=125.1)
     def domain_warp():
@@ -370,7 +370,7 @@ def domain_pin(df: AnyDensity, *, x: AnyDensity = ..., y: AnyDensity = ..., z: A
     such that computation context does not leave discrete block coordinates.
     
     **NOTE:** Caching inside of `domain_shift` does not work, because it uses
-    a new isolated evaluation context that bypasses caches.
+    an isolated evaluation context that bypasses caches.
     """
     if all(a is None or isinstance(a.build(), vt.constant) for a in (x, y, z)):
         return slice(
@@ -385,8 +385,3 @@ def domain_pin(df: AnyDensity, *, x: AnyDensity = ..., y: AnyDensity = ..., z: A
         dy=y-_y() if y is not ... else 0,
         dz=z-_z() if z is not ... else 0
     )
-
-
-# Expressive Aliases
-at = domain_pin
-shift = domain_shift
