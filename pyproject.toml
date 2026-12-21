@@ -1,6 +1,6 @@
 [project]
 name = "rhombus"
-version = "0.1.0-pre6"
+version = "0.1.0"
 description = "The Python SDK for Minecraft Terrain Generation - Especially Density Functions and Material Rules."
 readme = "README.md"
 requires-python = ">=3.14"

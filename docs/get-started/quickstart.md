@@ -7,13 +7,10 @@ title: Quickstart
 
 Rhombus is present on the Python Package Index PyPI and can be installed via various package managers.
 
-!!! info
-    While Rhombus is still only available as preview versions, many package managers require you to set a flag that allows to install them. Otherwise, an error will be returned.
-
 === ":simple-python: pip"
 
     ```sh
-    pip install --pre rhombus
+    pip install rhombus
     ```
     or to install the latest commit version from GitHub
     ```sh
@@ -23,7 +20,7 @@ Rhombus is present on the Python Package Index PyPI and can be installed via var
 === ":simple-uv: uv"
 
     ```sh
-    uv pip install --pre rhombus
+    uv pip install rhombus
     ```
     or to install the latest commit version from GitHub
     ```sh

@@ -60,7 +60,7 @@ A lightweight local web preview powered by **Deepslate** with live file-watching
 
 ## Impressions
 ```sh
-pip install --pre rhombus
+pip install rhombus
 ```
 
 ```py
@@ -201,19 +201,18 @@ The easiest way to support the Rhombus project is to propagate its use in your p
   <code>&lt;a href="https://github.com/annhilati/rhombus">&lt;img src="https://raw.githubusercontent.com/annhilati/rhombus/main/docs/images/badge-cozy-minimal.svg"/>&lt;/a></code>
 </p>
 
-<!-- ## Acknowledgements
+## Acknowledgements
 
-<details>
-<summary>Show</summary>
-
-- gegy – for their improvements to the world generation system, and for consulting the community on the matter
-- abkwreu – for inspiring me to explore how syntactic conditionality can be implemented
-- AtronixMH48 – for testing out Rhombus in it's early stages
+- **gegy** – for their improvements to the world generation system at Mojang, and for consulting the community on the matter
+- **abkwreu** – for inspiring me to explore how to implement syntactic conditionality
+- **AtronixMH48** – for testing out Rhombus in it's early stages and reporting some bugs
 
 **For their work in the field**
 - Klinbee
-- Uni
+- Uni (and for providing the coordinate reconstruction method)
 - Apollo
 - Wektory
 
-</details> -->
+---
+
+**All rights reserved.** Will become publicly licensed in the future.
