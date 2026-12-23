@@ -329,9 +329,10 @@ def cellular_noise(
     scale: int,
     *,
     dim: Literal["xz", "xyz"] = "xz",
-    mode: Literal["distance", "value"] = "value",
+    mode: Literal["distance", "fast_edge_distance", "edge_distance", "value"] = "value",
     jitter: float = 0.9,
     cell_value_mask: AnyDensity = random(-1, 1),
+    normalize: bool = True,
     upscale_cell_size: int = 1,
     key: str = ...
 ) -> Density:
@@ -340,9 +341,14 @@ def cellular_noise(
     Parameters:
         scale (int): Average diameter of a cell.
         dim ("xz" | "xyz"): Whether to sample the noise only in the horizontal plane or in all three dimensions.
-        return_type ("distance" | "value"): Whether the sampled value is the relative distance to the cell center or the cell's value.
+        mode ("distance" | "fast_edge_distance" | "edge_distance" | "value"): Whether the sampled value is
+            the distance to the cell center (`"distance"`), the fast Worley `F2 - F1` border
+            distance (`"fast_edge_distance"`), the exact perpendicular Voronoi border distance
+            (`"edge_distance"`), or the cell's value (`"value"`).
         jitter (float between 0 and 1): What portion of the scale cell centers can deviate.
         cell_value_mask (density function): Underlying density function that determines the cell's values when `mode` is `"value"`.
+        normalize (bool): If `True`, normalizes the output of `"distance"`, `"fast_edge_distance"`, and `"edge_distance"` to `[0, 1]`.
+            Otherwise the distances are returned in blocks.
         upscale_cell_size (int): Reduces the number of samples to increase performance, but in trade for a loss of precision.
         key (str): Identifier for the noises producing the jitter.
     """
@@ -392,6 +398,7 @@ def cellular_noise(
     base = coords_cached.map(lambda vc: Density.partitioned(sample_grid_cell((vc // scale) * scale, cell_xz, cell_y, cell_xz)))
 
     distances_sq: list[Density] = []
+    deltas: list[math.linalg.DensityVec2 | math.linalg.DensityVec3] = []
     cell_values: list[Density] = []
 
     if dim == "xz":
@@ -409,6 +416,10 @@ def cellular_noise(
                 )
 
                 delta = center + dj - coords_cached.xz
+                if mode == "edge_distance":
+                    # Cache delta components so Pass 1 (delta_min) and Pass 2 (bisector distance) share jittered centers
+                    delta = delta.map(lambda c: Density.partitioned(caching.cache(c)))
+                    deltas.append(delta)
 
                 # Squared Euclidean distance avoids sqrt in min(); cache for min() + equals()
                 dist_sq = Density.partitioned(caching.cache(delta.u ** 2 + delta.v ** 2))
@@ -436,6 +447,10 @@ def cellular_noise(
                     )
 
                     delta = center + dj - coords_cached
+                    if mode == "edge_distance":
+                        # Cache delta components so Pass 1 (delta_min) and Pass 2 (bisector distance) share jittered centers
+                        delta = delta.map(lambda c: Density.partitioned(caching.cache(c)))
+                        deltas.append(delta)
 
                     # Squared Euclidean distance avoids sqrt in min(); cache for min() + equals()
                     dist_sq = Density.partitioned(caching.cache(delta.x ** 2 + delta.y ** 2 + delta.z ** 2))
@@ -445,20 +460,83 @@ def cellular_noise(
                         val = sample_grid_cell(coords.domain_pin(cell_value_mask, x=center.x, y=center.y, z=center.z), cell_xz, cell_y, cell_xz)
                         cell_values.append(Density.partitioned(val))
 
-    min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
+    def _select_by_min_dist(values: list[Density], min_dist_sq: Density) -> Density:
+        # Build the range_choice chain directly (matching Relation.EQUALS) instead of Causality.otherwise()
+        # so 3D (27 neighbors) avoids repeated cache_where/walk passes over chained References.
+        acc = values[-1]
+        for dist_sq, val in reversed(list(zip(distances_sq[:-1], values[:-1]))):
+            acc = conditional.range_choice(
+                input=dist_sq - min_dist_sq,
+                min_inclusive=0.0,
+                max_exclusive=1e-7,
+                when_in_range=val,
+                when_out_of_range=acc,
+            )
+        return acc
 
     if mode == "distance":
-        # Normalized Worley distance (0 at center, ~1 at borders)
-        res = math.sqrt(min_dist_sq) / (scale / 2)
+        min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
+        # Euclidean distance to cell center in blocks, optionally normalized by half-cell radius
+        result = math.sqrt(min_dist_sq)
+        if normalize:
+            result = result / (scale / 2)
+    
+    elif mode == "fast_edge_distance":
+        # Branchless running (F1^2, F2^2) pass avoids range_choice trees and extra noise samples
+        d0, d1 = distances_sq[0], distances_sq[1]
+        m1 = Density.partitioned(caching.cache(math.min(d0, d1)))
+        m2 = math.max(d0, d1)
+
+        for i, d in enumerate(distances_sq[2:], start=2):
+            m2 = math.min(m2, math.max(m1, d))
+            if i < len(distances_sq) - 1:
+                m1 = Density.partitioned(caching.cache(math.min(m1, d)))
+            else:
+                m1 = math.min(m1, d)
+                
+        # F2 - F1 approximates 2x perpendicular border distance in blocks
+        result = (math.sqrt(m2) - math.sqrt(m1)) / (scale if normalize else 2)
+
+    elif mode == "edge_distance":
+        min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
+        delta_min = type(deltas[0])(
+            Density.partitioned(
+                caching.cache(_select_by_min_dist([d[axis] for d in deltas], min_dist_sq))
+            )
+            for axis in range(len(deltas[0]))
+        )
+
+        # Use pow(..., 2) instead of a literal so Deepslate's static range analyzer does not
+        # collapse RangeChoice.range() to [fallback_sq, fallback_sq] when div() yields NaI.
+        fallback_sq = Density(float(scale * 4)) ** 2
+
+        edge_dists_sq: list[Density] = []
+        for delta_j, dist_sq in zip(deltas, distances_sq):
+            diff = delta_j - delta_min
+            diff_sq = Density.partitioned(caching.cache(math.sum(*(c ** 2 for c in diff))))
+            # Guard diff_sq == 0 for the winning cell itself (0/0) without touching true edge ties
+            edge_dist_sq = conditional.range_choice(
+                input=diff_sq,
+                min_inclusive=-1e-6,
+                max_exclusive=1e-6,
+                when_in_range=fallback_sq,
+                when_out_of_range=((dist_sq - min_dist_sq) ** 2) / (4 * diff_sq),
+            )
+            edge_dists_sq.append(edge_dist_sq)
+
+        result = math.sqrt(math.min(*edge_dists_sq))
+        if normalize:
+            result = result / (scale / 2)
+    
+    elif mode == "value":
+        min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
+        result = _select_by_min_dist(cell_values, min_dist_sq)
+    
     else:
-        # Skip the final comparison by using the last cell as .otherwise() fallback
-        cond = conditional.when(1).equals(0).then(0)
-        for dist_sq, val in zip(distances_sq[:-1], cell_values[:-1]):
-            cond.elsewhen(dist_sq).equals(min_dist_sq).then(val)
-        res = cond.otherwise(cell_values[-1])
+        raise ValueError(f"Unsupported cellular_noise mode: {mode!r}")
 
     out_y_cell = 64 if dim == "xz" else upscale_cell_size
     if upscale_cell_size > 1 or dim == "xz":
-        res = sample_grid_cell(res, upscale_cell_size, out_y_cell, upscale_cell_size)
+        result = sample_grid_cell(result, upscale_cell_size, out_y_cell, upscale_cell_size)
 
-    return caching.cache_where(res, targets=[cell_value_mask])
+    return caching.cache_where(result, targets=[cell_value_mask]) if mode == "value" else result

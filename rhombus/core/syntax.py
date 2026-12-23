@@ -20,6 +20,7 @@ import warnings
 
 
 # TODO: There are many hardcoded and not standardized symbol names here
+# TODO: Also allow early returns, like using return inside of if and without an else, but yet with anothr return outside
 
 
 class ConditionalTransformer(ast.NodeTransformer):
