@@ -230,8 +230,8 @@ def y() -> Density:
         # We don't use the implementation from x() and z() because worlds are not higher or lower than 1'000'000
         return gradient(
             axis="y",
-            from_coordinate=-_gradient_value_limit,
-            to_coordinate=_gradient_value_limit,
+            from_coordinate=-int(_gradient_value_limit),
+            to_coordinate=int(_gradient_value_limit),
             from_value=-_gradient_value_limit,
             to_value=_gradient_value_limit,
             tiling="clamp_to_edge",
