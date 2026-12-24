@@ -11,6 +11,7 @@ import sys
 import os
 import subprocess
 import traceback
+import ast
 
 from rich import print
 from watchdog.observers import Observer
@@ -194,21 +195,28 @@ class RhombusPreviewService:
             changed = list(self.changed_files)
             self.changed_files.clear()
 
-            if any(f.endswith(".py") for f in changed):
+            py_files = [f for f in changed if f.endswith(".py")]
+            if py_files:
                 print(
-                    "[#553bd9]SERVICE[reset]:  Checking for errors before reloading modules..."
+                    "[#553bd9]SERVICE[reset]:  Checking syntax before reloading modules..."
                 )
-                env = os.environ.copy()
-                env["RHOMBUS_CHECK_ONLY"] = "1"
+                syntax_errors: list[str] = []
+                for py_file in py_files:
+                    if not os.path.isfile(py_file):
+                        continue
+                    try:
+                        source = Path(py_file).read_text(encoding="utf-8")
+                        ast.parse(source, filename=py_file)
+                    except SyntaxError as exc:
+                        loc = f"{exc.filename}:{exc.lineno}" if exc.lineno is not None else py_file
+                        syntax_errors.append(f"{loc}: {exc.msg}")
+                    except (OSError, UnicodeDecodeError) as exc:
+                        syntax_errors.append(f"{py_file}: {exc}")
 
-                # Check if the script runs without errors up to the start() call
-                result = subprocess.run(
-                    _get_relaunch_cmd(), env=env, capture_output=True, text=True
-                )
-                if result.returncode != 0:
-                    err_msg = result.stderr.strip() or result.stdout.strip()
+                if syntax_errors:
+                    err_msg = "\n".join(syntax_errors)
                     print(
-                        f"[red]SERVICE:  Failed to reload modules due to an error:[/red]\n\n{err_msg}\n"
+                        f"[red]SERVICE:  Failed to reload modules due to a syntax error:[/red]\n\n{err_msg}\n"
                     )
                     self.last_error_message = (
                         f"Failed to reload Python modules:\n{err_msg}"
