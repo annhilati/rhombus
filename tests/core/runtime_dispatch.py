@@ -21,7 +21,10 @@ from rhombus.core.environment import parse_version_specifier
 
 def test_import_preserves_process_diagnostics_and_does_not_go_online():
     subprocess.run(
-        [sys.executable, "-c", """
+        [
+            sys.executable,
+            "-c",
+            """
 import sys
 import warnings
 from unittest.mock import patch
@@ -31,7 +34,8 @@ with patch("urllib.request.urlopen", side_effect=AssertionError("unexpected netw
     import rhombus
     assert rhombus.rho.datapack_version == 125.1
 assert (sys.excepthook, warnings.showwarning, sys.getrecursionlimit()) == original
-"""],
+""",
+        ],
         check=True,
     )
 
@@ -46,7 +50,13 @@ def test_metadata_index_and_explicit_refresh(monkeypatch):
 
     def refresh():
         refreshes.append(True)
-        return [{"id": "new-version", "data_pack_version": 125, "data_pack_version_minor": 1}]
+        return [
+            {
+                "id": "new-version",
+                "data_pack_version": 125,
+                "data_pack_version_minor": 1,
+            }
+        ]
 
     monkeypatch.setattr(utils, "_MISODE_VERSIONS_CACHE", None)
     monkeypatch.setattr(utils, "_ONLINE_FETCH_ATTEMPTED", False)
