@@ -12,7 +12,9 @@ def modern_format(monkeypatch):
 
 
 def test_noise_config_can_be_sampled():
-    config = Noise.from_dict({"base_octave": -5, "octave_count": 3, "normalize": "legacy"})
+    config = Noise.from_dict(
+        {"base_octave": -5, "octave_count": 3, "normalize": "legacy"}
+    )
     assert isinstance(config, Noise)
     assert config.amplitudes == [1, 1, 1]
     assert config.as_dict()["normalize"] == "legacy"
