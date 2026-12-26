@@ -64,15 +64,8 @@ class DatapackResource(DatapackNode):
 
 
     @property
-    def inscribed_toplevel_nodes(self) -> set[DatapackNode]:
-        nodes = set()
-        if not all(v is None for f, v in self.fields.items() if f != "_reference"):
-            nodes.add(self)
-            for param, value in self.fields.items():
-                if isinstance(value, DatapackNode):
-                    nodes |= value.inscribed_toplevel_nodes
-        return nodes
-
+    def _requires_file(self) -> bool:
+        return any(value is not None for value in self.fields.values())
 
     @property
     def identifier(self) -> str:

@@ -180,12 +180,8 @@ class Reference(DensityFunction):
         return self.target
 
     @property
-    def inscribed_toplevel_nodes(self) -> set[DatapackNode]:
-        nodes = set()
-        if self.definition is not None:
-            nodes.add(self)
-            nodes |= self.definition.inscribed_toplevel_nodes
-        return nodes
+    def _requires_file(self) -> bool:
+        return self.definition is not None
 
     def __repr__(self) -> str:
         if self.definition is None:

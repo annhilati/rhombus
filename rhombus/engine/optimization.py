@@ -4,9 +4,10 @@ from typing import Any, Iterable, Callable
 import dataclasses
 import sys
 
-from rhombus.core.models import DatapackNode, DensityFunction, Reference, constant, walk
+from rhombus.core.models import DatapackNode, DatapackResource, DensityFunction, Reference, constant
+from rhombus.core.node import _postorder
 from rhombus.core.deferred import Deferred
-from rhombus.engine.analysis import count_node_values
+from rhombus.engine.analysis import _count_occurrences, count_node_values
 from rhombus.engine.utils import (
     TRUE_CACHES,
     CACHE_LIKES,
@@ -27,58 +28,32 @@ if sys.getrecursionlimit() < 10000:
 
 
 def _compute_subtree_stats(root: DensityFunction) -> dict[int, tuple[int, bool]]:
-    """Computes `(node_count, contains_expensive_node)` bottom-up in O(N) per unique node."""
+    """Count inline operations and find expensive descendants, including those in codec structs."""
     stats: dict[int, tuple[int, bool]] = {}
-
-    def compute(value: Any) -> tuple[int, bool]:
-        obj_id = id(value)
-        if obj_id in stats:
-            return stats[obj_id]
-
-        if isinstance(value, DensityFunction):
-            if isinstance(value, Reference):
-                res = (0, False)
-                stats[obj_id] = res
-                return res
-
-            total_size = 1
-            exp_check = EXPENSIVE_NODES.get(type(value))
-            has_expensive = bool(exp_check(value)) if exp_check is not None else False
-
-            for child in value.fields.values():
-                child_size, child_exp = compute(child)
-                total_size += child_size
-                has_expensive = has_expensive or child_exp
-
-            res = (total_size, has_expensive)
-            stats[obj_id] = res
-            return res
-
-        if isinstance(value, dict):
-            total_size = 0
-            has_expensive = False
-            for k, v in value.items():
-                ks, ke = compute(k)
-                vs, ve = compute(v)
-                total_size += ks + vs
-                has_expensive = has_expensive or ke or ve
-            stats[obj_id] = (total_size, has_expensive)
-            return stats[obj_id]
-
-        if isinstance(value, (list, tuple, set, frozenset)):
-            total_size = 0
-            has_expensive = False
-            for item in value:
-                s, e = compute(item)
-                total_size += s
-                has_expensive = has_expensive or e
-            stats[obj_id] = (total_size, has_expensive)
-            return stats[obj_id]
-
-        return (0, False)
-
-    compute(root)
+    for value, edges in _postorder(root):
+        if isinstance(value, (Reference, DatapackResource)):
+            # The definition has its own stats but is not inlined into the parent.
+            stats[id(value)] = (0, False)
+            continue
+        size = int(isinstance(value, DensityFunction))
+        check = EXPENSIVE_NODES.get(type(value))
+        expensive = bool(check and check(value))
+        for _, child in edges:
+            child_size, child_expensive = stats[id(child)]
+            size += child_size
+            expensive |= child_expensive
+        stats[id(value)] = size, expensive
     return stats
+
+
+def _replace_fields(node: DatapackNode, old: dict, new: dict) -> DatapackNode:
+    if all(new[name] is value for name, value in old.items()):
+        return node
+    result = dataclasses.replace(node, **new)
+    # dataclasses.replace skips the non-init identifier on resource definitions.
+    if isinstance(node, DatapackResource):
+        object.__setattr__(result, "_reference", node._reference)
+    return result
 
 
 def transform_density_tree(
@@ -99,7 +74,7 @@ def transform_density_tree(
         if memo_key in memo:
             return memo[memo_key]
 
-        if isinstance(value, DensityFunction):
+        if isinstance(value, DatapackNode):
             cacher_types = tuple(TRUE_CACHES)
             is_inline_cacher = isinstance(value, cacher_types)
             is_already_cached_ref = isinstance(value, Reference) and isinstance(
@@ -108,7 +83,8 @@ def transform_density_tree(
 
             new_nodes_being_cached = nodes_being_cached
             should_cache = (
-                not is_inline_cacher
+                isinstance(value, DensityFunction)
+                and not is_inline_cacher
                 and not is_already_cached_ref
                 and value not in nodes_being_cached
                 and all(cond(value, occurrences) for cond in conditions)
@@ -127,10 +103,7 @@ def transform_density_tree(
                 field_name: visit_and_replace_if_needed(field_value, new_nodes_being_cached)
                 for field_name, field_value in current_fields.items()
             }
-            if any(new_fields[fn] is not fv for fn, fv in current_fields.items()):
-                transformed_value = dataclasses.replace(value, **new_fields)
-            else:
-                transformed_value = value
+            transformed_value = _replace_fields(value, current_fields, new_fields)
 
             if should_cache:
                 replacement_info[value] = replacement_info.get(value, 0) + 1
@@ -170,27 +143,7 @@ def transform_density_tree(
 
 def _count_cacheable_occurrences(root: DatapackNode) -> dict[DatapackNode, int]:
     """Counts node occurrences outside cache-bypassing subtrees (configured via `DONT_CACHE_INSIDE`)."""
-    counts: dict[DatapackNode, int] = {}
-
-    def collect(value: Any) -> None:
-        if isinstance(value, DatapackNode):
-            counts[value] = counts.get(value, 0) + 1
-            # Skip fields whose evaluation context bypasses caches so unreachable uses don't inflate counts
-            no_cache_lookup = DONT_CACHE_INSIDE.get(type(value))
-            blocked_fields = no_cache_lookup(value) if no_cache_lookup is not None and isinstance(value, DensityFunction) else ()
-            for field_name, field_value in value.fields.items():
-                if field_name not in blocked_fields:
-                    collect(field_value)
-        elif isinstance(value, (list, tuple, set, frozenset)):
-            for item in value:
-                collect(item)
-        elif isinstance(value, dict):
-            for k, v in value.items():
-                collect(k)
-                collect(v)
-
-    collect(root)
-    return counts
+    return _count_occurrences(root, cacheable_only=True)
 
 
 def optimize_density_function(
@@ -231,13 +184,21 @@ def optimize_density_function(
         skip_direct_cacher_input: bool = False,
         inside_no_cache: bool = False,
     ) -> Any:
+        # A definition can be reached from both warped and ordinary positions.
+        # It must produce one file, independent of which path reaches it first.
+        if isinstance(value, (Reference, DatapackResource)):
+            saved_evals = 0
+            skip_direct_cacher_input = False
+            inside_no_cache = value not in occurrences
         memo_key = (id(value), saved_evals, skip_direct_cacher_input, inside_no_cache)
         if memo_key in memo:
             return memo[memo_key]
 
-        if isinstance(value, DensityFunction):
+        if isinstance(value, DatapackNode):
             is_cacher = isinstance(value, cacher_types)
-            should_cache = _should_cache(value, saved_evals, skip_direct_cacher_input, inside_no_cache)
+            should_cache = isinstance(value, DensityFunction) and _should_cache(
+                value, saved_evals, skip_direct_cacher_input, inside_no_cache
+            )
 
             child_saved_evals = saved_evals
             if should_cache or is_cacher:
@@ -259,10 +220,7 @@ def optimize_density_function(
                 )
                 for fn, fv in current_fields.items()
             }
-            if any(new_fields[fn] is not fv for fn, fv in current_fields.items()):
-                optimized = dataclasses.replace(value, **new_fields)
-            else:
-                optimized = value
+            optimized = _replace_fields(value, current_fields, new_fields)
 
             if should_cache:
                 replacement_info[value] = replacement_info.get(value, 0) + 1
@@ -335,7 +293,10 @@ class Conditions:
     def size_satisfies(validator: Callable[[int], bool]) -> Callable[[DensityFunction, dict[DatapackNode, int]], bool]:
         """Applies if the node has at least a specified number of toplevel nodes."""
         def condition(node: DensityFunction, occurrences: dict[DatapackNode, int]) -> bool:
-            count = sum(1 for sub in walk(node) if isinstance(sub, DensityFunction) and not isinstance(sub, Reference))
+            count = sum(
+                uses for sub, uses in count_node_values(node).items()
+                if isinstance(sub, DensityFunction) and not isinstance(sub, Reference)
+            )
             return validator(count)
         return condition
 

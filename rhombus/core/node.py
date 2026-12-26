@@ -342,28 +342,29 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
     # ======// Serialization //===================================================================//
 
     @property
+    def _requires_file(self) -> bool:
+        return False
+
+    @property
     def inscribed_toplevel_nodes(self) -> set["DatapackNode"]:
-        """All nodes defined inside the abstract syntax tree of this node, that
-        require a separate file when compiling. This will never include this node itself.
-        """
-
-        def _collect_inscribed_toplevel_nodes(value: Any) -> set["DatapackNode"]:
-            nodes = set()
-            if isinstance(value, DatapackNode):
-                nodes |= value.inscribed_toplevel_nodes
-            elif isinstance(value, dict):
-                for key, item in value.items():
-                    nodes |= _collect_inscribed_toplevel_nodes(key)
-                    nodes |= _collect_inscribed_toplevel_nodes(item)
-            elif isinstance(value, (list, tuple, set, frozenset)):
-                for item in value:
-                    nodes |= _collect_inscribed_toplevel_nodes(item)
-            return nodes
-
-        nodes = set()
-        for value in self.fields.values():
-            nodes |= _collect_inscribed_toplevel_nodes(value)
-        return nodes
+        """Definitions needing their own file, including a named root if present."""
+        definitions = set()
+        seen: set[int] = set()
+        stack = [self]
+        while stack:
+            node = stack.pop()
+            if id(node) in seen:
+                continue
+            seen.add(id(node))
+            # Extensions may supply dependencies outside the dataclass fields.
+            if node is not self and type(node).inscribed_toplevel_nodes is not DatapackNode.inscribed_toplevel_nodes:
+                definitions.update(node.inscribed_toplevel_nodes)
+                continue
+            if node._requires_file:
+                definitions.add(node)
+            for value in node.fields.values():
+                stack.extend(_nodes_in(value))
+        return definitions
 
 
     @functools.cached_property
@@ -482,6 +483,47 @@ def get_known_datapack_types() -> dict[str, Any]:
 
 
 # ======// Traversing //=========================================================================//
+
+def _nodes_in(value: Any) -> collections.abc.Iterator[DatapackNode]:
+    """Find immediate children, looking through nested containers only."""
+    if isinstance(value, DatapackNode):
+        yield value
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        for item in value:
+            yield from _nodes_in(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield from _nodes_in(key)
+            yield from _nodes_in(item)
+
+
+type _Edges = tuple[tuple[str, DatapackNode], ...]
+
+
+def _postorder(root: DatapackNode) -> collections.abc.Iterator[tuple[DatapackNode, _Edges]]:
+    """Visit each object once, children before parents. Keep duplicate edges for counting."""
+    seen: set[int] = set()
+    active: set[int] = set()
+    stack: list[tuple[DatapackNode, _Edges | None]] = [(root, None)]
+    while stack:
+        node, edges = stack.pop()
+        key = id(node)
+        if edges is not None:
+            active.remove(key)
+            seen.add(key)
+            yield node, edges
+        elif key in active:
+            raise ValueError("Cycle in datapack nodes")
+        elif key not in seen:
+            active.add(key)
+            edges = tuple(
+                (name, child)
+                for name, value in node.fields.items()
+                for child in _nodes_in(value)
+            )
+            stack.append((node, edges))
+            stack.extend((child, None) for _, child in reversed(edges))
+
 
 def walk(node: DatapackNode | Any) -> collections.abc.Iterator[DatapackNode]:
     """Yields all DatapackNode in the tree recursively (top-down)."""
