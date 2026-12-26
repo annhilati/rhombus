@@ -44,7 +44,11 @@ def test_equal_objects_and_uneven_paths_match_expanded_walk():
     b = vt.add(1, 2)
     root = vt.add(a, vt.add(a, b))
     assert a == b and a is not b
-    assert count_node_values(root) == _count_cacheable_occurrences(root) == Counter(walk(root))
+    assert (
+        count_node_values(root)
+        == _count_cacheable_occurrences(root)
+        == Counter(walk(root))
+    )
 
 
 def test_nested_containers_in_resource_definitions():
@@ -73,7 +77,9 @@ def test_extension_can_still_supply_dependencies_outside_its_fields():
 
 def test_spline_points_are_transformed_without_caching_codec_structs():
     sample = vt.noise(vt.NoiseDefinition.refer("demo:noise"), 1, 1)
-    nested = vt.SplineConfig(constant(0), [vt.SplinePoint(0, sample, 0), vt.SplinePoint(1, sample, 0)])
+    nested = vt.SplineConfig(
+        constant(0), [vt.SplinePoint(0, sample, 0), vt.SplinePoint(1, sample, 0)]
+    )
     spline = vt.spline(vt.SplineConfig(constant(0), [vt.SplinePoint(0, nested, 0)]))
 
     optimized, replacements = optimize_density_function(spline)
@@ -121,4 +127,10 @@ def test_shared_named_definition_has_only_one_output_across_cache_scopes():
     root = vt.add(vt.add(ref, ref), vt.domain_warp(ref, offset_x=1))
     optimized, _ = optimize_density_function(root)
     assert optimized.left.left is optimized.right.input
-    assert sum(node.identifier == "demo:sample" for node in optimized.inscribed_toplevel_nodes) == 1
+    assert (
+        sum(
+            node.identifier == "demo:sample"
+            for node in optimized.inscribed_toplevel_nodes
+        )
+        == 1
+    )

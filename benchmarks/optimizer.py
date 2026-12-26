@@ -42,14 +42,19 @@ def shared(depth):
         lambda: root.inscribed_toplevel_nodes,
     )
     times = [median(measure(action)[0] for _ in range(5)) for action in actions]
-    print(f"{depth + 1} nodes: count {times[0]:.3f}, analysis {times[1]:.3f}, dependencies {times[2]:.3f}")
+    print(
+        f"{depth + 1} nodes: count {times[0]:.3f}, analysis {times[1]:.3f}, dependencies {times[2]:.3f}"
+    )
 
 
 def smooth(size):
     def compile_json(partition):
         inputs = [Density(f"demo:v{i}") for i in range(size)]
         files = math.smax(*inputs, partition=partition).compile("demo:root")
-        return {key: json.dumps(file.data, separators=(",", ":")).encode() for key, file in files}
+        return {
+            key: json.dumps(file.data, separators=(",", ":")).encode()
+            for key, file in files
+        }
 
     def check(inline, partitioned):
         files = {key: json.loads(data) for key, data in partitioned.items()}
@@ -90,7 +95,9 @@ def sine():
 
 
 if __name__ == "__main__":
-    print("Median milliseconds over five trials. Paired runs alternate execution order.")
+    print(
+        "Median milliseconds over five trials. Paired runs alternate execution order."
+    )
     for depth in (8, 12, 18, 30):
         shared(depth)
     for size in (5, 9, 13):
