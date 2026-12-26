@@ -238,9 +238,10 @@ def cache_where(
         conditions.append(engine.Conditions.is_of_type(*target_types_list))
 
     def transformer(node: DensityFunction) -> DensityFunction:
+        wrapped = Density(caching_function(node)).build()
         return Reference(
-            engine.generate_identifier(node.serialize_toplevel()),
-            definition=Density(caching_function(node)).build(),
+            engine.generate_identifier(wrapped.serialize_toplevel()),
+            definition=wrapped,
         )
 
     return Density(

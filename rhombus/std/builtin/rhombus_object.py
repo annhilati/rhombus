@@ -1,5 +1,7 @@
 __all__ = ["RhombusObject", "DatapackNodeConfig", "DatapackResourceConfig", "field"]
 
+from collections.abc import Iterator
+from graphlib import TopologicalSorter
 from typing import Any, Self, ClassVar, Callable, dataclass_transform
 from dataclasses import field # re-export
 import dataclasses
@@ -7,9 +9,33 @@ import functools
 
 import beet
 
-from rhombus.core.models import DatapackNode, DatapackResource
+from rhombus.core.models import DatapackNode, DatapackResource, DensityFunction, Reference
 from rhombus.core.utils import JSONDict, BeetFile, annotated_fields, fields, make_hashable
 from rhombus import runtime
+
+
+def _namespaced(identifier: str) -> str:
+    return identifier if ":" in identifier else "minecraft:" + identifier
+
+
+def _density_dependencies(value: Any) -> Iterator[str]:
+    """Direct edges only. A referenced definition belongs to a different file."""
+    if isinstance(value, Reference):
+        yield _namespaced(value.target)
+    elif isinstance(value, DatapackResource):
+        return
+    elif isinstance(value, DatapackNode):
+        for name, child in value.fields.items():
+            meta = value.__rhombus_fields__.get(name)
+            if meta is None or meta.is_present(runtime.rho):
+                yield from _density_dependencies(child)
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            yield from _density_dependencies(key)
+            yield from _density_dependencies(child)
+    elif isinstance(value, (tuple, list, set, frozenset)):
+        for child in value:
+            yield from _density_dependencies(child)
 
 
 class RhombusObject:
@@ -35,35 +61,53 @@ class RhombusObject:
         """Compiles the object and all its dependencies to datapack file for the Beet framework.
         
         **TIP:** To use file data without the Beet framework, see the `BeetFile` protocol.
+
+        Raises:
+            ValueError: If definitions conflict, density references form a cycle,
+                or the root resource has no definition.
         """
         from rhombus import engine
-        
-        files: set[tuple[str, BeetFile]] = set()
 
-        if identifier is not ...:
-            identifier = "minecraft:" + identifier if not ":" in identifier else identifier
-        build = self.build()
-        
+        root = self.build()
         if identifier is ...:
-            identifier = build.identifier
+            identifier = root.identifier
+        identifier = _namespaced(identifier)
 
-        for node in build.inscribed_toplevel_nodes:
-            
-            id = node.identifier
-            if id != identifier:
-                if node.fileclass is None:
-                    raise TypeError(f"Cannot compile Density. Node class '{node.__class__}' is missing class variable 'fileclass'") # Do we really need to except this case?
-                if id != build.identifier or not id.startswith(engine.IDENTIFIER_PREAMBLE): # What does this check do?
-                    files.add((id, node.fileclass(node.serialize_toplevel())))
+        if isinstance(root, DatapackResource) and root.is_reference:
+            raise ValueError(f"Cannot compile external resource '{root.identifier}' without a definition")
 
-        files.add(
-            (
-                identifier,
-                build.fileclass(build.serialize_toplevel()),
-            )
-        )
-        
-        return files
+        # A noise and its sampler may legitimately share an identifier.
+        files: dict[tuple[type[BeetFile], str], BeetFile] = {}
+        dependencies = TopologicalSorter()
+
+        def emit(node: DatapackNode, name: str) -> None:
+            if getattr(node, "fileclass", None) is None:
+                raise TypeError(f"Missing fileclass for {type(node).__name__}")
+            name = _namespaced(name)
+            key = (node.fileclass, name)
+            data = node.serialize_toplevel()
+            if key in files:
+                if files[key].data != data:
+                    raise ValueError(f"Conflicting definitions for {node.fileclass.__name__} '{name}'")
+                return
+            files[key] = node.fileclass(data)
+            if isinstance(node, DensityFunction):
+                # Top-level references serialize their definitions directly.
+                while isinstance(node, Reference) and node.definition is not None:
+                    node = node.definition
+                dependencies.add(name, *_density_dependencies(node))
+
+        emit(root, identifier)
+        for node in root.inscribed_toplevel_nodes:
+            # An explicit output name replaces the generated name of the root.
+            if node is root and (
+                node.identifier == identifier or node.identifier.startswith(engine.IDENTIFIER_PREAMBLE)
+            ):
+                continue
+            emit(node, node.identifier)
+
+        dependencies.prepare()  # Reject cycles before implement() writes any files.
+        return {(name, file) for (_, name), file in files.items()}
 
 
     def implement(self, dp: beet.DataPack, identifier: str = ...) -> None:

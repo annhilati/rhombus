@@ -21,6 +21,7 @@ import inspect
 import copy
 import warnings
 import builtins
+from graphlib import CycleError
 
 from rhombus.core.utils import JSONValue, JSONDict, BeetFile, Annotation, fields, check_type, annotated_fields, make_hashable
 from rhombus.core.environment import RhombusEnvironment, DatapackVersion, VersionString, VersionTuple, get_module_extension_namespace, parse_version_specifier
@@ -661,15 +662,23 @@ def _deserialize_any[T](v: Any, t: type[T], *, top_level: bool) -> T:
         for arg in args:
             if arg is type(None) and v is None:
                 return None
+            # Preserve exact literal matches before coercing e.g. "legacy" to True.
+            if get_origin(arg) is Literal and v in get_args(arg):
+                return v
             if isinstance(arg, type) and isinstance(v, arg):
                 try:
                     return _deserialize_any(v, arg, top_level=top_level)
+                except CycleError:
+                    raise
                 except Exception:
                     pass
 
         for arg in args:
             try:
                 return _deserialize_any(v, arg, top_level=top_level)
+            except CycleError:
+                # A reference cycle is not a mismatch with this union member.
+                raise
             except Exception:
                 continue
 
