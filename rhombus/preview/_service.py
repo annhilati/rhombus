@@ -1,35 +1,82 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Literal, Iterable
-import importlib.resources
+import ast
+import asyncio
 import contextlib
 import contextvars
+import importlib.resources
+import json
+import os
+import sys
 import threading
 import time
-import sys
-import os
-import subprocess
-import traceback
-import ast
-
-from rich import print
-from watchdog.observers import Observer
-from watchdog.observers.api import BaseObserver
-from watchdog.events import FileSystemEventHandler
-from fastapi.responses import StreamingResponse
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-import fastapi
-import uvicorn
-import asyncio
+from collections.abc import Callable, Iterable
+from pathlib import Path
+from typing import Any, Literal
 
 import beet
 import beet.contrib.worldgen as beet_worldgen
+import fastapi
+import uvicorn
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from rich import print
+from rich.markup import escape
+from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
+from watchdog.observers.api import BaseObserver
 
 from rhombus.core.models import DatapackNode
 from rhombus.core.utils import BeetFile
-from rhombus.std.builtin import RhombusObject, Density
+from rhombus.std.builtin import RhombusObject
+
+type PreviewItem = RhombusObject | tuple[str, RhombusObject | DatapackNode | BeetFile]
+type Loader = Callable[[], Iterable[PreviewItem]]
+
+
+class _DatapackResources(list[tuple[str, BeetFile]]):
+    """Keep the original selection when a path-backed list is passed to the service."""
+
+    def __init__(self, load: Callable[[], list[tuple[str, BeetFile]]]):
+        self.load = load
+        super().__init__(load())
+
+
+class _Snapshot:
+    """Publish metadata and encoded files together, once per completed attempt."""
+
+    def __init__(self, revision: int, files: list[dict], error: str | None = None):
+        self.revision = revision
+        self.files = files
+        self.body = json.dumps({
+            "revision": revision,
+            "last_change": time.time(),
+            "latest_data": files,
+            "last_error": error,
+            "stale": error is not None,
+        }, allow_nan=False).encode()
+
+
+def _invalid_constant(value: str):
+    raise ValueError(f"Invalid JSON constant {value}")
+
+
+def _encode_file(identifier: str, file: BeetFile) -> dict:
+    language = getattr(file, "extension", ".json").lstrip(".")
+    if hasattr(file, "encoder") and hasattr(file, "data"):
+        content = file.encoder(file.data)
+    else:
+        content = file.text if hasattr(file, "text") else str(file)
+    # Beet reads files lazily. Validate even custom encoders before publishing.
+    if language == "json" and isinstance(content, str):
+        json.loads(content, parse_constant=_invalid_constant)
+    return {
+        "registry": "/".join(file.scope),
+        "id": identifier,
+        "content": content,
+        "language": language,
+    }
 
 
 def _get_relaunch_cmd():
@@ -47,7 +94,6 @@ class RhombusFilewatcher(FileSystemEventHandler):
     def __init__(self, service: RhombusPreviewService, watch_file: str | None = None):
         super().__init__()
         self.service = service
-        self.last_events: dict[tuple[str, str], float] = {}
         self.watch_file = watch_file
 
     def trigger(
@@ -59,53 +105,50 @@ class RhombusFilewatcher(FileSystemEventHandler):
         if self.watch_file and Path(path).name != self.watch_file:
             return
 
-        now = time.time()
-        key = (action, path)
-        if key in self.last_events and (now - self.last_events[key]) < 0.2:
-            return
-        self.last_events[key] = now
-
         try:
             rel_path = Path(path).relative_to(self.service.watch_path)
         except ValueError:
             rel_path = Path(path).name
 
-        print(f"[#35aaf3]WATCHER[reset]:  {action} {rel_path}")
-        self.service.changed_files.add(path)
-        self.service.last_change_timestamp = time.time()
-        self.service.rebuild_event.set()
+        print(f"[#35aaf3]WATCHER[reset]:  {action} {escape(str(rel_path))}")
+        # Debounce in the worker. Dropping rapid writes here can lose a final edit.
+        with self.service.changes_lock:
+            self.service.changed_files.add(path)
+            self.service.rebuild_event.set()
 
     def on_created(self, event):
-        if not event.is_directory:
-            self.trigger("Created", event.src_path)
+        self.trigger("Created", event.src_path)
 
     def on_deleted(self, event):
-        if not event.is_directory:
-            self.trigger("Deleted", event.src_path)
+        self.trigger("Deleted", event.src_path)
 
     def on_modified(self, event):
         if not event.is_directory:
             self.trigger("Changed", event.src_path)
 
     def on_moved(self, event):
-        if not event.is_directory:
-            self.trigger("Moved", f"{event.src_path} -> {event.dest_path}")
+        self.trigger("Moved", event.src_path)
+        self.trigger("Moved", event.dest_path)
 
 
 class RhombusPreviewService:
     def __init__(
         self,
         watch_path: Path | None,
-        items: list[tuple[str, RhombusObject | DatapackNode | BeetFile]],
+        items: list[PreviewItem],
+        *,
+        loader: Loader | None = None,
+        allow_origins: Iterable[str] = (),
     ):
         self.watch_path = watch_path
+        if isinstance(items, _DatapackResources) and watch_path is not None and loader is None:
+            items, loader = [], items.load
         self.items = items
-
-        self.latest_results: set[tuple[str, BeetFile]] = set()
+        self.loader = loader
+        # Start each server with a fresh, JS-safe epoch so a restart is observable.
+        self._snapshot = _Snapshot(time.time_ns() // 1_000, [])
         self.changed_files: set[str] = set()
-
-        self.last_change_timestamp: float | None = None
-        self.last_error_message: str | None = None
+        self.changes_lock = threading.Lock()
 
         self.rebuild_event = threading.Event()
         self.shutdown_event = threading.Event()
@@ -116,62 +159,71 @@ class RhombusPreviewService:
         @contextlib.asynccontextmanager
         async def lifespan(app: fastapi.FastAPI):
             self.startup()
-            yield
-            self.shutdown()
+            try:
+                yield
+            finally:
+                self.shutdown()
 
         self.app = fastapi.FastAPI(lifespan=lifespan)
 
-        self.app.add_middleware(
-            CORSMiddleware,
-            allow_origins=["*"],
-            allow_credentials=True,
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
+        if allow_origins:
+            self.app.add_middleware(CORSMiddleware, allow_origins=list(allow_origins))
 
         self._setup_routes()
 
     def _setup_routes(self):
-        self.app.add_api_route("/data", self.get_data, methods=["GET"])
+        self.app.add_api_route("/data", self._data_response, methods=["GET"])
         self.app.add_api_route("/events", self.get_events, methods=["GET"])
 
         dist_dir = importlib.resources.files("rhombus.preview").joinpath("dist")
-        self.app.mount("/", StaticFiles(directory=dist_dir, html=True), name="frontend")
+        if dist_dir.is_dir():
+            self.app.mount("/", StaticFiles(directory=dist_dir, html=True), name="frontend")
 
-    def rebuild_all(self) -> dict[str, Any]:
-        files: set[tuple[str, BeetFile]] = set()
-        errors: list[str] = []
+    def _build_files(self) -> list[dict]:
+        files: dict[tuple[str, str], dict] = {}
 
-        for id, item in self.items:
+        def add(identifier: str, file: BeetFile):
             try:
-                if isinstance(item, Density):
-                    result = item.compile(id)
-                    files.update(result)
-
-                elif isinstance(item, DatapackNode):
-                    result = set()
-                    for node in item.inscribed_toplevel_nodes:
-                        if node == item:
-                            continue
-                        result.add(
-                            (node.identifier, node.fileclass(node.serialize_toplevel()))
-                        )
-                    result.add((id, item.fileclass(item.serialize_toplevel())))
-                    files.update(result)
-
-                else:
-                    # BeetFiles
-                    files.add((id, item))
-
+                entry = _encode_file(identifier, file)
             except Exception as exc:
-                print(f"[red]Error compiling '{id}': {exc}[/red]")
-                traceback.print_exc()
-                errors.append(f"'{id}': {exc}")
+                raise ValueError(f"Could not read '{identifier}': {exc}") from exc
+            key = (entry["registry"], identifier)
+            if key in files and files[key] != entry:
+                raise ValueError(f"Conflicting definitions for {key}")
+            files[key] = entry
 
-        self.last_change_timestamp = time.time()
-        self.last_error_message = "\n".join(errors) if errors else None
-        self.latest_results = files
-        return files
+        items = self.items if self.loader is None else [*self.items, *self.loader()]
+        for entry in items:
+            if isinstance(entry, RhombusObject):
+                for name, file in entry.compile():
+                    add(name, file)
+                continue
+
+            identifier, item = entry
+            if isinstance(item, RhombusObject):
+                for name, file in item.compile(identifier):
+                    add(name, file)
+            elif isinstance(item, DatapackNode):
+                for node in item.inscribed_toplevel_nodes:
+                    if node is not item:
+                        add(node.identifier, node.fileclass(node.serialize_toplevel()))
+                add(identifier, item.fileclass(item.serialize_toplevel()))
+            else:
+                add(identifier, item)
+
+        return [files[key] for key in sorted(files)]
+
+    def _publish_error(self, message: str):
+        print(f"[red]Preview rebuild failed:[/red] {escape(message)}")
+        current = self._snapshot
+        self._snapshot = _Snapshot(current.revision + 1, current.files, message)
+
+    def rebuild_all(self):
+        with self.compile_lock:
+            try:
+                self._snapshot = _Snapshot(self._snapshot.revision + 1, self._build_files())
+            except Exception as exc:
+                self._publish_error(str(exc) or type(exc).__name__)
 
     def rebuild_worker(self):
         """
@@ -185,18 +237,19 @@ class RhombusPreviewService:
             if self.shutdown_event.is_set():
                 break
 
-            self.rebuild_event.clear()
-
-            time.sleep(0.15)
-            while self.rebuild_event.is_set():
+            while not self.shutdown_event.is_set():
                 self.rebuild_event.clear()
-                time.sleep(0.15)
+                if not self.rebuild_event.wait(0.15):
+                    break
+            if self.shutdown_event.is_set():
+                break
 
-            changed = list(self.changed_files)
-            self.changed_files.clear()
+            with self.changes_lock:
+                changed, self.changed_files = self.changed_files, set()
+                self.rebuild_event.clear()
 
             py_files = [f for f in changed if f.endswith(".py")]
-            if py_files:
+            if py_files and self.loader is None:
                 print(
                     "[#553bd9]SERVICE[reset]:  Checking syntax before reloading modules..."
                 )
@@ -215,13 +268,8 @@ class RhombusPreviewService:
 
                 if syntax_errors:
                     err_msg = "\n".join(syntax_errors)
-                    print(
-                        f"[red]SERVICE:  Failed to reload modules due to a syntax error:[/red]\n\n{err_msg}\n"
-                    )
-                    self.last_error_message = (
-                        f"Failed to reload Python modules:\n{err_msg}"
-                    )
-                    self.last_change_timestamp = time.time()
+                    with self.compile_lock:
+                        self._publish_error(f"Failed to reload Python modules:\n{err_msg}")
                     continue
 
                 print(
@@ -231,11 +279,7 @@ class RhombusPreviewService:
                     self.observer.stop()
                 os._exit(42)
 
-            with self.compile_lock:
-                try:
-                    self.rebuild_all()
-                except Exception as exc:
-                    self.last_error_message = repr(exc)
+            self.rebuild_all()
 
     def start_watcher(self, path: Path):
         observer = Observer()
@@ -268,8 +312,7 @@ class RhombusPreviewService:
         thread = threading.Thread(target=ctx.run, args=(self.rebuild_worker,), daemon=True)
         thread.start()
 
-        with self.compile_lock:
-            self.rebuild_all()
+        self.rebuild_all()
 
     def shutdown(self):
         self.shutdown_event.set()
@@ -281,34 +324,25 @@ class RhombusPreviewService:
 
     # ======// Endpoints //=======================================================================//
 
-    def get_data(self):
-        return {
-            "last_change": self.last_change_timestamp,
-            "latest_data": [
-                {
-                    "registry": "/".join(f[1].scope),
-                    "id": f[0],
-                    "content": f[1].encoder(f[1].data)
-                    if hasattr(f[1], "encoder") and hasattr(f[1], "data")
-                    else getattr(f[1], "text", str(f[1])),
-                    "language": getattr(f[1], "extension", ".json").lstrip("."),
-                }
-                for f in self.latest_results
-            ],
-            "last_error": self.last_error_message,
-        }
+    def get_data(self) -> dict[str, Any]:
+        return json.loads(self._snapshot.body)
+
+    async def _data_response(self):
+        return Response(
+            self._snapshot.body, media_type="application/json", headers={"Cache-Control": "no-store"}
+        )
 
     async def get_events(self, request: fastapi.Request):
         async def event_generator():
             yield "retry: 500\n"
-            yield "data: update\n\n"
-            last_sent = self.last_change_timestamp
+            last_sent = None
             while not self.shutdown_event.is_set():
                 if await request.is_disconnected():
                     break
-                if self.last_change_timestamp != last_sent:
-                    last_sent = self.last_change_timestamp
-                    yield "data: update\n\n"
+                revision = self._snapshot.revision
+                if revision != last_sent:
+                    last_sent = revision
+                    yield f"id: {revision}\ndata: update\n\n"
                 await asyncio.sleep(0.2)
 
         return StreamingResponse(
@@ -323,8 +357,10 @@ class RhombusPreviewService:
 
 
 def serve(
-    *items: RhombusObject | tuple[str, RhombusObject | DatapackNode | BeetFile],
+    *items: PreviewItem,
     watch_path: str | Path | None = Path.cwd(),
+    loader: Loader | None = None,
+    allow_origins: Iterable[str] = (),
     **uvicorn_args: Any,
 ) -> None:
     """Starts the Rhombus Preview service ASGI application.
@@ -333,6 +369,10 @@ def serve(
 
     The Preview service includes the frontend and a file-watching backend.
     One can be used without the other or with another instance of the other.
+
+    Pass `loader` to read additional resources on startup and each rebuild.
+    By default the frontend uses the same origin. Set `allow_origins` to opt
+    in to cross-origin requests from specific development servers.
     """
     if os.environ.get("RHOMBUS_CHECK_ONLY") == "1":
         return
@@ -357,7 +397,9 @@ def serve(
 
     preview_service = RhombusPreviewService(
         watch_path=Path(watch_path) if watch_path is not None else None,
-        items=[(item if not isinstance(item, RhombusObject) else (item.build().identifier, item)) for item in items],
+        items=list(items),
+        loader=loader,
+        allow_origins=allow_origins,
     )
 
     default_args = dict(host="127.0.0.1", port=8000, access_log=False)
@@ -372,8 +414,8 @@ def resources_from_datapack(
     additional_registries: Iterable[type[BeetFile]] = (),
 ) -> list[tuple[str, BeetFile]]:
     """Gathers worldgen related resources from a datapack.
-    Use this function in the `items` parameter of `service.start()` to preview
-    an already compiled datapack.
+    To watch an already compiled pack, use
+    `serve(loader=lambda: resources_from_datapack(path), watch_path=path)`.
 
     By default, `density_function`, `noise` and `noise_settings` are included.
     More registries can be extracted by providing an adequate Beet file class
@@ -386,7 +428,14 @@ def resources_from_datapack(
     }
 
     if isinstance(dp, (str, Path)):
-        dp = beet.DataPack(path=dp, extend_namespace=additional_registries)
+        def load():
+            return resources_from_datapack(
+                beet.DataPack(path=dp, extend_namespace=additional_registries),
+                overlays=overlays,
+                additional_registries=additional_registries,
+            )
+
+        return _DatapackResources(load)
 
     files_dict: dict[tuple[type[BeetFile], str], BeetFile] = {}
 
