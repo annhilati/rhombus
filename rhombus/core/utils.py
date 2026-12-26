@@ -199,16 +199,11 @@ class GlobalBinding[T]:
         self._ctxvar: contextvars.ContextVar[T | None] = contextvars.ContextVar(
             f"{factory.__name__}_binding", default=None
         )
-        self._default_instance: T | None = None
 
     def _get_instance(self) -> T:
         instance = self._ctxvar.get()
         if instance is None:
-            if self._default_instance is None:
-                instance = self._factory()
-                self._default_instance = instance
-            else:
-                instance = self._default_instance
+            instance = self._factory()
             self._ctxvar.set(instance)
         return instance
 
@@ -229,43 +224,13 @@ class GlobalBinding[T]:
     def __call__(self, *args: Any, **kwargs: Any) -> T:
         return self._get_instance()(*args, **kwargs)
 
-    def __getattr__(self, name: str) -> Any:
-        _DELEGATED_METHODS = {
-            "__call__",
-            "__getitem__",
-            "__setitem__",
-            "__iter__",
-            "__len__",
-            "__contains__",
-            "__bool__",
-            "__eq__",
-            "__lt__",
-            "__le__",
-            "__gt__",
-            "__ge__",
-            "__add__",
-            "__sub__",
-            "__mul__",
-            "__truediv__",
-            "__radd__",
-            "__rsub__",
-            "__rmul__",
-            "__rtruediv__",
-        }
-        value = getattr(self._get_instance(), name)
-        if name in _DELEGATED_METHODS:
-            return lambda *args, **kwargs: getattr(self._get_instance(), name)(
-                *args, **kwargs
-            )
-        return value
-
 
 # ======// Minecraft Metadata //=================================================================//
 
 
 _MISODE_VERSIONS_URL = "https://raw.githubusercontent.com/misode/mcmeta/summary/versions/data.json"
 _SNAPSHOT_VERSIONS_PATH = os.path.join(os.path.dirname(__file__), "mc_versions.json")
-_MISODE_VERSIONS_CACHE: list[dict] | None = None
+_MISODE_VERSIONS_CACHE: dict[str, dict] | None = None
 _ONLINE_FETCH_ATTEMPTED: bool = False
 
 
@@ -292,44 +257,46 @@ def _fetch_online_versions(timeout: float = 5.0) -> list[dict] | None:
         return None
 
 
-def _lookup_datapack_version(versions: list[dict], version: str) -> float | None:
-    for v in versions:
-        if v.get("id") == version:
-            if "data_pack_version" in v:
-                major = int(v["data_pack_version"])
-                minor = int(v.get("data_pack_version_minor", 0))
-                return float(f"{major}.{minor}")
-            raise ValueError(f"Version '{version}' does not have a data_pack_version.")
-    return None
+def _index_versions(versions: list[dict]) -> dict[str, dict]:
+    return {entry["id"]: entry for entry in versions if isinstance(entry, dict) and "id" in entry}
+
+
+def _version_index() -> dict[str, dict]:
+    global _MISODE_VERSIONS_CACHE
+    if _MISODE_VERSIONS_CACHE is None:
+        _MISODE_VERSIONS_CACHE = _index_versions(_load_snapshot_versions())
+    return _MISODE_VERSIONS_CACHE
+
+
+def _lookup_datapack_version(version: str) -> float | None:
+    """Resolve a possible game version locally, including during module import."""
+    entry = _version_index().get(version)
+    if entry is None:
+        return None
+    if "data_pack_version" not in entry:
+        raise ValueError(f"Version '{version}' does not have a data_pack_version.")
+    major = int(entry["data_pack_version"])
+    minor = int(entry.get("data_pack_version_minor", 0))
+    return float(f"{major}.{minor}")
 
 
 def get_Minecraft_datapack_version(version: str, *, use_cache: bool = True) -> float:
-    global _MISODE_VERSIONS_CACHE, _ONLINE_FETCH_ATTEMPTED
+    """Look up an explicit Minecraft release, refreshing on a miss or on request."""
+    global _ONLINE_FETCH_ATTEMPTED
 
-    # 1. Fast path: resolve from in-memory cache (seeded by the bundled snapshot)
-    if use_cache:
-        if _MISODE_VERSIONS_CACHE is None:
-            _MISODE_VERSIONS_CACHE = _load_snapshot_versions()
-        if (found := _lookup_datapack_version(_MISODE_VERSIONS_CACHE, version)) is not None:
-            return found
+    if use_cache and (found := _lookup_datapack_version(version)) is not None:
+        return found
 
-    # 2. Online lookup for unknown versions (at most once per process when use_cache=True) or explicit cache bypass
     if not use_cache or not _ONLINE_FETCH_ATTEMPTED:
         _ONLINE_FETCH_ATTEMPTED = True
         online_data = _fetch_online_versions()
         if online_data is not None:
-            _MISODE_VERSIONS_CACHE = online_data
-            if (found := _lookup_datapack_version(online_data, version)) is not None:
-                return found
-            raise ValueError(f"Version '{version}' not found in the misode/mcmeta data.")
+            _version_index().update(_index_versions(online_data))
 
-    # 3. Offline fallback: retry bundled snapshot if use_cache=False bypassed step 1
-    if _MISODE_VERSIONS_CACHE is None or not use_cache:
-        _MISODE_VERSIONS_CACHE = _load_snapshot_versions()
-    if (found := _lookup_datapack_version(_MISODE_VERSIONS_CACHE, version)) is not None:
+    if (found := _lookup_datapack_version(version)) is not None:
         return found
 
     raise ValueError(
-        f"Version '{version}' not found in bundled snapshot and online lookup failed. "
+        f"Version '{version}' not found in available Minecraft metadata. "
         "Use 'rho.set_version(datapack=...)' instead."
     )

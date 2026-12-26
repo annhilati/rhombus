@@ -6,8 +6,20 @@ import copy
 from rhombus.core.environment import RhombusEnvironment
 from rhombus.core.utils import GlobalBinding
 
-rho: RhombusEnvironment = GlobalBinding(RhombusEnvironment)
+
+def _default_environment() -> RhombusEnvironment:
+    from rhombus.library import vanilla
+
+    env = RhombusEnvironment()
+    env.require({vanilla: ...})
+    return env
+
+
+rho: RhombusEnvironment = GlobalBinding(_default_environment)
 """The default global Rhombus environment.
+
+Each fresh context starts with its own vanilla registry and version. Copying an
+existing context shares its environment, including any installed extensions.
 
 For more information on how to use environments see
 [RhombusEnvironment](https://annhilati.github.io/rhombus/reference/rhombus/core/environment/RhombusEnvironment/).

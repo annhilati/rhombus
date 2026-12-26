@@ -97,7 +97,7 @@ class NodeDataclassTransformer(type):
         if versions_kwarg is not None:
             if versions_kwarg is ...:
                 versions_kwarg = (..., ...)
-            elif isinstance(versions_kwarg, (int, float, str, tuple)) and not (isinstance(versions_kwarg, tuple) and len(versions_kwarg) == 2 and (versions_kwarg[1] is ... or isinstance(versions_kwarg[1], (int, float, str, tuple)))):
+            elif not (isinstance(versions_kwarg, tuple) and len(versions_kwarg) == 2):
                 versions_kwarg = (versions_kwarg, ...)
                 
             parsed_versions = []
@@ -372,10 +372,26 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
         from rhombus import engine
         return engine.generate_identifier(self.serialize_toplevel())
 
+    @classmethod
+    def _warn_if_unsupported_version(cls, env: RhombusEnvironment) -> None:
+        """Check the target at export, since it can change after construction."""
+        since, until = cls.__rhombus_versions__
+        namespace = cls.__rhombus_namespace__
+        if (
+            since is not ... and env._check_version(since, namespace) is False
+            or until is not ... and env._check_version(until, namespace) is True
+        ):
+            version = ".".join(map(str, env.versions[namespace]))
+            warnings.warn(
+                f"{cls.__name__} is unavailable for {namespace} version {version}",
+                stacklevel=3,
+            )
+
     def serialize_toplevel(self) -> JSONDict:
         """Serializes the node's data into a JSON dictionary."""
         from rhombus.runtime import rho
 
+        self._warn_if_unsupported_version(rho)
         active_env = rho
         result: JSONDict = {}
         node_label = getattr(self, "id", self.__class__.__name__)
