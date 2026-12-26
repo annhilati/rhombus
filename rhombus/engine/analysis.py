@@ -4,12 +4,12 @@ __all__ = [
     "DensityFunctionComplexityInfo",
 ]
 
-from typing import Any
+from collections import Counter
 import dataclasses
 
-from rhombus.core.node import DatapackNode, walk
+from rhombus.core.node import DatapackNode, _postorder
 from rhombus.core.models import DensityFunction, Reference, DatapackResource, CodecStruct
-from rhombus.engine.utils import TRUE_CACHES, IDENTIFIER_PREAMBLE
+from rhombus.engine.utils import TRUE_CACHES, DONT_CACHE_INSIDE, IDENTIFIER_PREAMBLE
 
 
 @dataclasses.dataclass
@@ -57,144 +57,127 @@ class DensityFunctionComplexityInfo:
     other: NodeGroupStats[DatapackNode] = dataclasses.field(default_factory=NodeGroupStats)
 
 
+def _count_occurrences(root: DatapackNode, *, cacheable_only: bool) -> dict[DatapackNode, int]:
+    # Parents must contribute all paths before a child propagates its multiplicity.
+    # Only the result is grouped by value. Equal but distinct nodes have their own edges.
+    paths = Counter({id(root): 1})
+    graph = list(_postorder(root))
+    for node, edges in reversed(graph):
+        uses = paths[id(node)]
+        if not uses:
+            continue
+        bypass = DONT_CACHE_INSIDE.get(type(node)) if cacheable_only else None
+        blocked = bypass(node) if bypass else ()
+        for name, child in edges:
+            if name not in blocked:
+                paths[id(child)] += uses
+    # Hash children first so parent hashes reuse the children's cached hashes.
+    counts: Counter[DatapackNode] = Counter()
+    for node, _ in graph:
+        if uses := paths[id(node)]:
+            counts[node] += uses
+    return dict(counts)
+
+
 def count_node_values(node: DatapackNode) -> dict[DatapackNode, int]:
-    """Recursively count unique nodes.
-
-    Nodes that are equal are grouped.
-    """
-
+    """Count all occurrences of each node value, including repeated uses of shared objects."""
     if not isinstance(node, DatapackNode):
-        raise TypeError("Expected Deferred instance")
-
-    counts: dict[DatapackNode, int] = {}
-    for n in walk(node):
-        counts[n] = counts.get(n, 0) + 1
-
-    return counts
+        raise TypeError("Expected DatapackNode instance")
+    return _count_occurrences(node, cacheable_only=False)
 
 
 def analyze_complexity(node: DensityFunction) -> DensityFunctionComplexityInfo:
+    """Estimate evaluations, counting one input evaluation per shared cache.
+
+    A cache saves work across repeated uses of its output. Repeated children
+    inside its input still execute on a cache miss. Domain-warped inputs
+    bypass caches, so their evaluations are tracked separately.
+    """
     if not isinstance(node, DensityFunction):
         raise TypeError("Expected DensityFunction instance")
-
-    out = DensityFunctionComplexityInfo()
-    visited_df_references: set[str] = set()
-    visited_cached_dfs: set[DensityFunction] = set()
-    visited_resources: set[DatapackResource] = set()
-    visited_resource_refs: set[str] = set()
-
-    def increment_type(target: dict[type[Any], int], obj: DatapackNode) -> None:
-        node_type = type(obj)
-        target[node_type] = target.get(node_type, 0) + 1
-
-    def visit(
-        value: DatapackNode | Any,
-        we_are_in_cached: bool = False,
-        parent_already_cached: bool = False,
-        active_refs: frozenset[str] = frozenset(),
-    ) -> None:
-        
-        if isinstance(value, DensityFunction):
-            if isinstance(value, Reference):
-                
-                if value.definition is not None:
-                    out.density_functions.defined_reference_uses += 1
-                    if value.identifier not in visited_df_references:
-                        visited_df_references.add(value.identifier)
-                        out.density_functions.defined_references += 1
-                    if value.identifier not in active_refs:
-                        visit(
-                            value.definition,
-                            we_are_in_cached=we_are_in_cached,
-                            parent_already_cached=parent_already_cached,
-                            active_refs=active_refs | {value.identifier},
-                        )
-                    return
-
-                out.density_functions.unknown_reference_uses += 1
-                if value.identifier not in visited_df_references:
-                    visited_df_references.add(value.identifier)
-                    out.density_functions.unknown_references += 1
-                return
-
-            out.density_functions.total += 1
-            increment_type(out.density_functions.total_counts, value)
-
-            already_counted = parent_already_cached or (we_are_in_cached and value in visited_cached_dfs)
-            if not already_counted:
-                if we_are_in_cached:
-                    visited_cached_dfs.add(value)
-                out.density_functions.effective += 1
-                increment_type(out.density_functions.effective_counts, value)
-
-            if isinstance(value, tuple(TRUE_CACHES)):
-                we_are_in_cached = True
-
-            for child_node in value.fields.values():
-                visit(
-                    child_node,
-                    we_are_in_cached=we_are_in_cached,
-                    parent_already_cached=already_counted,
-                    active_refs=active_refs,
-                )
-
-        elif isinstance(value, DatapackResource):
-            res_type = type(value)
-            type_stats = out.datapack_resources.types.setdefault(res_type, ResourceTypeStats())
-
-            if value.is_reference:
-                out.datapack_resources.unknown_reference_uses += 1
-                type_stats.unknown_reference_uses += 1
-                if value.identifier not in visited_resource_refs:
-                    visited_resource_refs.add(value.identifier)
-                    out.datapack_resources.unique_unknown_references += 1
-                    type_stats.unique_unknown_references += 1
-                return
-
-            out.datapack_resources.total_uses += 1
-            type_stats.total_uses += 1
-            if not parent_already_cached:
-                out.datapack_resources.effective_uses += 1
-                type_stats.effective_uses += 1
-
-            if value not in visited_resources:
-                visited_resources.add(value)
-                out.datapack_resources.unique_definitions += 1
-                type_stats.unique_definitions += 1
-                for child_node in value.fields.values():
-                    visit(
-                        child_node,
-                        we_are_in_cached=we_are_in_cached,
-                        parent_already_cached=parent_already_cached,
-                        active_refs=active_refs,
-                    )
-
-        elif isinstance(value, CodecStruct):
-            out.codec_structs.total += 1
-            increment_type(out.codec_structs.counts, value)
-            for child_node in value.fields.values():
-                visit(child_node, we_are_in_cached=we_are_in_cached, parent_already_cached=parent_already_cached, active_refs=active_refs)
-
-        elif isinstance(value, DatapackNode):
-            out.other.total += 1
-            increment_type(out.other.counts, value)
-            for child_node in value.fields.values():
-                visit(child_node, we_are_in_cached=we_are_in_cached, parent_already_cached=parent_already_cached, active_refs=active_refs)
-
-        elif isinstance(value, dict):
-            for item in value.keys():
-                visit(item, we_are_in_cached, parent_already_cached, active_refs)
-            for item in value.values():
-                visit(item, we_are_in_cached, parent_already_cached, active_refs)
-
-        elif isinstance(value, (list, tuple, set, frozenset)):
-            for item in value:
-                visit(item, we_are_in_cached, parent_already_cached, active_refs)
 
     root = node
     while isinstance(root, Reference) and root.identifier.startswith(IDENTIFIER_PREAMBLE) and root.definition is not None:
         root = root.definition
 
-    visit(root, we_are_in_cached=False)
+    out = DensityFunctionComplexityInfo()
+    dfs = out.density_functions
+    resources = out.datapack_resources
+    defined: set[str] = set()
+    unknown: set[str] = set()
+    visited_caches: set[DensityFunction] = set()
+    visited_resources: set[DatapackResource] = set()
+    unknown_resources: set[tuple[type, str]] = set()
+    cache_types = tuple(TRUE_CACHES)
+    totals = Counter({id(root): 1})
+    normal = Counter({id(root): 1})
+    bypassed: Counter[int] = Counter()
 
+    for value, edges in reversed(list(_postorder(root))):
+        key = id(value)
+        total = totals[key]
+        if not total:
+            continue
+        regular, isolated = normal[key], bypassed[key]
+        effective = regular + isolated
+        cls = type(value)
+
+        if isinstance(value, Reference):
+            if value.definition is None:
+                unknown.add(value.identifier)
+                dfs.unknown_reference_uses += total
+            else:
+                defined.add(value.identifier)
+                dfs.defined_reference_uses += total
+        elif isinstance(value, DensityFunction):
+            dfs.total += total
+            dfs.total_counts[cls] = dfs.total_counts.get(cls, 0) + total
+            if effective:
+                dfs.effective += effective
+                dfs.effective_counts[cls] = dfs.effective_counts.get(cls, 0) + effective
+            if regular and isinstance(value, cache_types):
+                regular = int(value not in visited_caches)
+                visited_caches.add(value)
+        elif isinstance(value, DatapackResource):
+            stats = resources.types.setdefault(cls, ResourceTypeStats())
+            if value.is_reference:
+                resources.unknown_reference_uses += total
+                stats.unknown_reference_uses += total
+                ref = (cls, value.identifier)
+                if ref not in unknown_resources:
+                    unknown_resources.add(ref)
+                    resources.unique_unknown_references += 1
+                    stats.unique_unknown_references += 1
+                continue
+            resources.total_uses += total
+            stats.total_uses += total
+            resources.effective_uses += effective
+            stats.effective_uses += effective
+            if value in visited_resources:
+                continue
+            visited_resources.add(value)
+            resources.unique_definitions += 1
+            stats.unique_definitions += 1
+            # The definition lives in its own file regardless of how often it is used.
+            total = 1
+            regular = min(regular, 1)
+            isolated = int(effective > 0 and not regular)
+        else:
+            group = out.codec_structs if isinstance(value, CodecStruct) else out.other
+            group.total += total
+            group.counts[cls] = group.counts.get(cls, 0) + total
+
+        bypass = DONT_CACHE_INSIDE.get(cls)
+        blocked = bypass(value) if bypass else ()
+        for name, child in edges:
+            target = id(child)
+            totals[target] += total
+            if name in blocked:
+                bypassed[target] += regular + isolated
+            else:
+                normal[target] += regular
+                bypassed[target] += isolated
+
+    dfs.defined_references = len(defined)
+    dfs.unknown_references = len(unknown)
     return out

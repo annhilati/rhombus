@@ -314,10 +314,38 @@ def max(*dfs: AnyDensity) -> Density:
     return Density(result)
 
 
+# Every pair uses the preceding expression twice. Four pairs fit inline
+# before another step would exceed 16 copies of the first input in a file.
+_MAX_INLINE_COPIES = 16
+
+
+def _smooth_reduce(
+    dfs: tuple[Density, ...], smoothing_factor: Density, degree: int, *, maximum: bool, partition: bool
+) -> Density:
+    if not dfs:
+        return Density(0)
+    if len(dfs) == 1:
+        return dfs[0]
+
+    result = dfs[0]
+    copies = 1
+    denominator = (2 * degree) * (smoothing_factor ** (degree - 1))
+    for x in dfs[1:]:
+        if partition and copies >= _MAX_INLINE_COPIES:
+            # Resolve once so both branches reuse the same definition.
+            result = Density(Density.partitioned(result).build())
+            copies = 1
+        diff_clamped = max(smoothing_factor - abs(result - x), 0.0)
+        adjustment = (diff_clamped**degree) / denominator
+        result = max(result, x) + adjustment if maximum else min(result, x) - adjustment
+        copies *= 2
+    return result
+
+
 # Reference: https://www.youtube.com/watch?v=6Qb6QtC6QMs
 @macro
 def smax(
-    *dfs: AnyDensity, smoothing_factor: AnyDensity = 0.1, degree: int = 3
+    *dfs: AnyDensity, smoothing_factor: AnyDensity = 0.1, degree: int = 3, partition: bool = False
 ) -> Density:
     """Calculates a smooth maximum of any number of arguments.
 
@@ -330,29 +358,17 @@ def smax(
             Outside this distance, the function behaves exactly like the regular `max()`.
         degree (int): Polynomial degree used for the interpolation.
             Higher degrees yield smoother derivatives at the boundary.
+        partition (bool): Split long reductions into generated files to bound JSON expansion.
+            Use `.compile()` or `.implement()` to include these files. By default the result
+            remains inline for `.as_dict()`.
     """
-    if len(dfs) == 0:
-        return Density(0)
-    if len(dfs) == 1:
-        return Density(dfs[0])
-
-    it = iter(dfs)
-    result = next(it)
-
-    for x in it:
-        diff_clamped = max(smoothing_factor - abs(result - x), 0.0)
-        power = diff_clamped**degree
-        denominator = (2 * degree) * (smoothing_factor ** (degree - 1))
-
-        result = max(result, x) + (power / denominator)
-
-    return result
+    return _smooth_reduce(dfs, smoothing_factor, degree, maximum=True, partition=partition)
 
 
 # Reference: https://www.youtube.com/watch?v=6Qb6QtC6QMs
 @macro
 def smin(
-    *dfs: AnyDensity, smoothing_factor: AnyDensity = 0.1, degree: int = 3
+    *dfs: AnyDensity, smoothing_factor: AnyDensity = 0.1, degree: int = 3, partition: bool = False
 ) -> Density:
     """Calculates a smooth minimum of any number of arguments.
 
@@ -362,26 +378,14 @@ def smin(
     Parameters:
         smoothing_factor (AnyDensity): Defines the interval `[-smoothing_factor, smoothing_factor]`
             around intersections where the blending occurs.
-            Outside this distance, the function behaves exactly like the regular `max()`.
+            Outside this distance, the function behaves exactly like the regular `min()`.
         degree (int): Polynomial degree used for the interpolation.
             Higher degrees yield smoother derivatives at the boundary.
+        partition (bool): Split long reductions into generated files to bound JSON expansion.
+            Use `.compile()` or `.implement()` to include these files. By default the result
+            remains inline for `.as_dict()`.
     """
-    if len(dfs) == 0:
-        return Density(0)
-    if len(dfs) == 1:
-        return Density(dfs[0])
-
-    it = iter(dfs)
-    result = next(it)
-
-    for x in it:
-        diff_clamped = max(smoothing_factor - abs(result - x), 0.0)
-        power = diff_clamped**degree
-        denominator = (2 * degree) * (smoothing_factor ** (degree - 1))
-
-        result = min(result, x) - (power / denominator)
-
-    return result
+    return _smooth_reduce(dfs, smoothing_factor, degree, maximum=False, partition=partition)
 
 
 # ======// Rounding //============================================================================//

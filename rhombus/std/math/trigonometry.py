@@ -1,3 +1,4 @@
+from functools import cache as _cache
 import math as pymath
 
 from rhombus.std.builtin.density import Density, AnyDensity
@@ -9,15 +10,31 @@ pi = 3.1415926535897932 # 384626433832795028841971693993751058209749445923078164
 "The constant `π` to 16 decimals."
 
 
+_SAMPLE_GRIDS = {
+    "sin": (pymath.sin, (0, 2 * pi), 5),
+    "cos": (pymath.cos, (0, 2 * pi), 5),
+    "atan": (pymath.atan, (-8, 8), 7),
+    "tanh": (pymath.tanh, (-3.5, 3.5), 5),
+    "asinh": (pymath.asinh, (-60, 60), 14),
+}
+
+
+@_cache
+def _samples(name: str) -> tuple[tuple[float, float, float], ...]:
+    # Only cache these fixed grids. The public sampler accepts arbitrary
+    # callables and continues to return a fresh, mutable list.
+    return tuple(math.splines.sample_spline_points(*_SAMPLE_GRIDS[name]))
+
+
 # ======// Sinic Approximations //===============================================================//
 
 @macro
 def sin(df: AnyDensity) -> Density:
-    return math.spline(df % (2 * pi), math.splines.sample_spline_points(pymath.sin, (0, 2 * pi), 5))
+    return math.spline(df % (2 * pi), _samples("sin"))
 
 @macro
 def cos(df: AnyDensity) -> Density:
-    return math.spline(df % (2 * pi), math.splines.sample_spline_points(pymath.cos, (0, 2 * pi), 5))
+    return math.spline(df % (2 * pi), _samples("cos"))
 
 # ======// Derived Trigonometric Functions //====================================================//
 
@@ -52,7 +69,7 @@ def arccos(df: AnyDensity) -> Density:
 
 @macro
 def arctan(df: AnyDensity) -> Density:
-    return math.spline(df, math.splines.sample_spline_points(pymath.atan, (-8, 8), points=7))
+    return math.spline(df, _samples("atan"))
 
 @macro
 def arccot(df: AnyDensity) -> Density:
@@ -95,7 +112,7 @@ def cosh(df: AnyDensity) -> Density:
 def tanh(df: AnyDensity) -> Density:
     @implementation(until=113)
     def tanh():
-        return math.spline(df, math.splines.sample_spline_points(pymath.tanh, (-3.5, 3.5), points=5))
+        return math.spline(df, _samples("tanh"))
     @implementation
     def tanh():
         return (math.e**df - math.e**(-df)) / (math.e**df + math.e**(-df))
@@ -127,7 +144,7 @@ def csch(df: AnyDensity) -> Density:
 def arsinh(df: AnyDensity) -> Density:
     @implementation(until=113)
     def arcsinh():
-        math.spline(df, math.splines.sample_spline_points(pymath.asinh, (-60, 60), points=14))
+        return math.spline(df, _samples("asinh"))
     @implementation
     def arcsinh():
         return math.log(df + math.sqrt(df**2 + 1))
