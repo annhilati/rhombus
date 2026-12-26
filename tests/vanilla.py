@@ -1,7 +1,10 @@
 from rhombus import *
 from rhombus.std.conditional import range_choice
 
-rho.set_version(datapack=104)
+import json
+
+if __name__ == "__main__":
+    rho.set_version(datapack=104)
 
 
 flat_cache       = macro(lambda df: Density(library.vanilla.legacy_types.flat_cache(Density(df).build())))
@@ -9,7 +12,7 @@ cache_2d         = macro(lambda df: Density(library.vanilla.legacy_types.cache_2
 quarter_negative = macro(lambda df: Density(library.vanilla.types.quarter_negative(Density(df).build())))
 half_negative    = macro(lambda df: Density(library.vanilla.types.half_negative(Density(df).build())))
 squeeze          = macro(lambda df: Density(library.vanilla.types.squeeze(Density(df).build())))
-weird_scaled_sampler = macro(lambda df, n, rvm: Density(library.vanilla.legacy_types.weird_scaled_sampler(Density(df).build(), n, rvm)))
+weird_scaled_sampler = macro(lambda df, n, rvm: Density(library.vanilla.legacy_types.weird_scaled_sampler(Density(df).build(), n.build(), rvm)))
 # NOTE: This is may seem stupid, but for a patch-like solution with lambdas this is actually quite expressive
 
 noise_jagged = Noise(
@@ -1747,7 +1750,7 @@ final_destiny = min(
                                                                         df=(
                                                                             0.27
                                                                             + noise(
-                                                                                noise="minecraft:cave_cheese",
+                                                                                noise=Noise.refer("minecraft:cave_cheese"),
                                                                                 xz_scale=1.0,
                                                                                 y_scale=0.6666666666666666,
                                                                             )
@@ -1797,11 +1800,17 @@ final_destiny = min(
     overworld_caves_noodles,
 )
 
+def test_vanilla_overworld(monkeypatch):
+    monkeypatch.setitem(rho.versions, "datapack", (104,))
+    files = final_destiny.compile("demo:root")
+    assert any(identifier == "demo:root" for identifier, _ in files)
+    for _, file in files:
+        json.dumps(file.data, allow_nan=False)
+
+
 if __name__ == "__main__":
     import beet
     dp = beet.DataPack(path="test_out")
     final_destiny.implement(dp, "main")
     # dp.save(overwrite=True)
     preview.serve(("main", final_destiny))
-
-rho.require({vanilla: ...})
