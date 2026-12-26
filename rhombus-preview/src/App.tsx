@@ -5,7 +5,7 @@ import Resizer from './components/Resizer'
 import Workspace, { WorkspaceRef } from './components/Workspace'
 import DensityGraphVisualizer from './components/DensityGraphVisualizer'
 
-import { getEventsEndpoint, fetchFilesFromService } from './lib/api'
+import { watchPreview } from './lib/api'
 import { fileKey } from './lib/registry'
 import { buildTree } from './lib/tree'
 import { useLocalStorage } from './lib/storage'
@@ -17,9 +17,10 @@ import type { RhombusContextFile } from './types'
  * UI layout configurations (like resizer widths), and handles live-reloading via SSE.
  */
 export default function App() {
-    const [endpoint, setEndpoint]               = useLocalStorage<string>('rhombus.endpoint', 'http://127.0.0.1:8000')
+    const [endpoint, setEndpoint]               = useLocalStorage<string>('rhombus.endpoint', import.meta.env.VITE_PREVIEW_ENDPOINT || window.location.origin)
     const [selectedFileKey, setSelectedFileKey] = useLocalStorage<string | null>('rhombus.selectedKey', null)
     const [files, setFiles]                     = useState<RhombusContextFile[]>([])
+    const [connected, setConnected]             = useState(true)
     const [status, setStatus]                   = useState<'loading' | 'ready' | 'error'>('loading')
     const [error, setError]                     = useState<string | null>(null)
 
@@ -47,64 +48,41 @@ export default function App() {
     useEffect(() => {
         let cancelled = false
 
-        /** Loads the files from endpoint and vanilla resources */
-        async function initializeData() {
-            try {
-                // Files
-                const [loadedFiles] = await Promise.all([
-                    fetchFilesFromService(endpoint),
-                    fetchVanillaData().catch(e => {
-                        console.warn('Failed to fetch vanilla data', e)
-                        showToast('Failed fetching vanilla resources from Misode.')
-                    })
-                ])
+        // A slow vanilla download should not block snapshots or rebuild errors.
+        queueMicrotask(() => {
+            if (cancelled) return
+            fetchVanillaData().then(() => {
+                if (!cancelled) setFiles(current => current.length ? [...current] : current)
+            }).catch(() => {
+                if (!cancelled) showToast('Failed fetching vanilla resources from Misode.')
+            })
+        })
+        return () => { cancelled = true }
+    }, [showToast])
 
-                if (cancelled) return
+    useEffect(() => {
+        setFiles([])
+        setConnected(true)
+        setStatus('loading')
+        setError(null)
+        let loaded = false
 
-                setFiles(loadedFiles)
-                showToast('✨ Files were changed')
-
-                setSelectedFileKey((current) => current ?? null)
-                setStatus('ready')
-                setError(null)
-            } catch (err) {
-                if (cancelled) return
+        return watchPreview(endpoint, ({ files, error }) => {
+            if (error) {
+                if (files.length) setFiles(files)
                 setStatus('error')
-                setError(err instanceof Error ? err.message : 'Unknown error')
+            } else {
+                setFiles(files)
+                if (loaded) showToast('Preview updated')
+                loaded = true
+                setStatus('ready')
             }
-        }
-
-        // Initial load
-        initializeData()
-
-        // Setup SSE for live updates
-        let eventSource: EventSource | null = null
-        try {
-            const eventsUrl = getEventsEndpoint(endpoint)
-            eventSource = new EventSource(eventsUrl)
-            
-            eventSource.onmessage = (event) => {
-                if (event.data === 'update') {
-                    initializeData()
-                }
-            }
-
-            eventSource.onerror = () => {
-                // Reconnect silently handled by EventSource itself.
-            }
-        } catch (err) {
-            console.warn("Failed to create EventSource:", err)
+            setError(error)
+        }, message => {
             setStatus('error')
-            setError(err instanceof Error ? err.message : 'Invalid Endpoint URL')
-        }
-
-        return () => {
-            cancelled = true
-            if (eventSource) {
-                eventSource.close()
-            }
-        }
-    }, [endpoint])
+            setError(message)
+        }, setConnected)
+    }, [endpoint, showToast])
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -137,9 +115,18 @@ export default function App() {
             <Resizer value={sidebarWidth} onChange={setSidebarWidth} min={200} max={850} />
             <main className="main-area">
                 {status === 'loading' && <div className="status-banner">Loading files from {endpoint}...</div>}
-                {status === 'error'   && <div className="status-banner status-error">Could not load files: {error}</div>}
+                {!connected && !error && (
+                    <div className="status-banner status-error" role="alert">
+                        Live updates disconnected. The preview may be out of date.
+                    </div>
+                )}
+                {status === 'error' && (
+                    <div className="status-banner status-error" role="alert">
+                        {files.length ? 'Showing the last successful preview. ' : 'Could not load files. '}{error}
+                    </div>
+                )}
                 
-                {status === 'ready' && (
+                {(status === 'ready' || files.length > 0) && (
                     <Workspace ref={workspaceRef} files={files} selectedFile={selectedFile} onSelectFile={(f) => {
                         setSelectedFileKey(fileKey(f))
                         workspaceRef.current?.openFile(f, false)
