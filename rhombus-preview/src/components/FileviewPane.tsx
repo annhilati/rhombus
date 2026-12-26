@@ -4,7 +4,7 @@ import Editor, { Monaco, OnMount } from '@monaco-editor/react'
 import type { editor, languages, Position } from 'monaco-editor'
 
 import type { RhombusContextFile } from '../types'
-import { prettyRegistryTitle } from '../lib/registry'
+import { editorTarget, prettyRegistryTitle } from '../lib/registry'
 import { renderSplineSVG } from '../lib/splinePreview'
 
 interface FileviewPaneProps {
@@ -22,6 +22,7 @@ function findStringAtCol(line: string, col: number): string | null {
   const regex = /"([^"\\]*(?:\\.[^"\\]*)*)"/g
   let match
   while ((match = regex.exec(line)) !== null) {
+    if (line.slice(regex.lastIndex).trimStart().startsWith(':')) continue
     const startCol = match.index + 2
     const endCol = startCol + match[1].length - 1
     if (col >= startCol && col <= endCol) {
@@ -59,8 +60,9 @@ export default function FileviewPane({ file, contextFiles, onSelectFile, width }
       const regex = /"([^"\\]*(?:\\.[^"\\]*)*)"/g
       let match
       while ((match = regex.exec(line)) !== null) {
+        if (line.slice(regex.lastIndex).trimStart().startsWith(':')) continue
         const str = match[1]
-        const target = contextFiles.find((f) => f.id === str || f.id === str + '.json')
+        const target = editorTarget(contextFiles, str, line)
         if (target) {
           links.push({
             range: new monacoInstance.Range(i + 1, match.index + 2, i + 1, match.index + 2 + str.length),
@@ -107,7 +109,7 @@ export default function FileviewPane({ file, contextFiles, onSelectFile, width }
           const lineContent = model.getLineContent(e.target.position.lineNumber)
           const match = findStringAtCol(lineContent, e.target.position.column)
           if (match) {
-            const target = allFilesRef.current.find((f) => f.id === match || f.id === match + '.json')
+            const target = editorTarget(allFilesRef.current, match, lineContent)
             if (target) {
               e.event.preventDefault()
               e.event.stopPropagation()

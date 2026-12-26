@@ -1,16 +1,12 @@
 import type { RhombusContextFile, RegistrySection } from '../types'
 
 /**
- * Normalizes a registry name so it does not include a namespace. Example: `"worldgen/density_function"`
+ * Use the path for vanilla registries and keep a mod's namespace in the path.
  */
 export function normalizeRegistryName(raw: string): string {
   const lower = raw.trim().toLowerCase()
   
-  const colonIndex = lower.indexOf(':')
-  if (colonIndex >= 0) {
-    return lower.slice(colonIndex + 1)
-  }
-  return lower
+  return lower.replace(/^minecraft:/, '').replace(':', '/')
 }
 
 /**
@@ -24,8 +20,22 @@ export function prettyRegistryTitle(raw: string): string {
 /**
  * Generates a unique key for a file based on its registry name and ID.
  */
-export function fileKey(file: RhombusContextFile): string {
+export function fileKey(file: Pick<RhombusContextFile, 'registry' | 'id'>): string {
   return `${normalizeRegistryName(file.registry)}::${file.id}`
+}
+
+/** Do not resolve an ambiguous link by the order files happened to arrive in. */
+export function editorTarget(files: RhombusContextFile[], id: string, line: string) {
+  const field = /^\s*"([^"]+)"\s*:/.exec(line)?.[1]
+  if (field && ['type', 'axis', 'mode', 'tiling'].includes(field)) return
+  const normalized = id.includes(':') ? id : 'minecraft:' + id
+  const matches = files.filter(f => f.id === normalized || f.id === id || f.id === id + '.json')
+  if (field === 'noise') return matches.find(f => normalizeRegistryName(f.registry) === 'worldgen/noise')
+  if ((!field && matches.length > 1) || (field && ['input', 'left', 'right', 'argument1', 'argument2', 'coordinate', 'when_in_range',
+    'when_out_of_range', 'shift_x', 'shift_y', 'shift_z', 'offset_x', 'offset_y', 'offset_z'].includes(field))) {
+    return matches.find(f => normalizeRegistryName(f.registry) === 'worldgen/density_function')
+  }
+  if (matches.length === 1) return matches[0]
 }
 
 /**

@@ -44,7 +44,7 @@ export default function CanvasVisualizer({ file, contextFiles, initialViewMode, 
     const [zLevel, setZLevel] = useState(0)
     const [viewMode, setViewMode] = useState<'top' | 'side'>(initialViewMode ?? 'top')
     const [runtimeReady, setRuntimeReady] = useState(false)
-    const [deepslateErrors, setDeepslateErrors] = useState<{fileId: string, error: string}[]>([])
+    const [localErrors, setLocalErrors] = useState<{fileId: string, error: string}[]>([])
     const dragRef = useRef<{ active: boolean; x: number; y: number } | null>(null)
     const [isDragging, setIsDragging] = useState(false)
     const [hoverCoords, setHoverCoords] = useState<{ x: number, y: number, z: number, worldX: number, worldY: number, worldZ: number } | null>(null)
@@ -82,41 +82,12 @@ export default function CanvasVisualizer({ file, contextFiles, initialViewMode, 
         }
     }, [zoom])
 
-    const fileDependencies = useMemo(() => {
-        const deps = new Set<string>()
-        const filesMap = new Map<string, any>()
-        for (const f of contextFiles) filesMap.set(f.id, f.content)
-
-        function crawl(id: string) {
-            if (deps.has(id)) return
-            deps.add(id)
-            const content = filesMap.get(id)
-            if (!content) return
-            
-            const str = JSON.stringify(content)
-            const matches = str.matchAll(/"([a-z0-9_-]+:[a-z0-9_/-]+)"/g)
-            for (const match of matches) {
-                if (filesMap.has(match[1])) {
-                    crawl(match[1])
-                }
-            }
-        }
-        crawl(file.id)
-        return deps
-    }, [file.id, contextFiles])
-
     useEffect(() => {
-        let cancelled = false
         const runtime = loadDeepslateRuntime()
         runtime.registerFiles(contextFiles)
-        if (!cancelled) {
-            setDeepslateErrors(runtime.parseErrors)
-            setRuntimeReady(true)
-        }
-        return () => { cancelled = true }
-    }, [contextFiles])
-
-    const localErrors = useMemo(() => deepslateErrors.filter(e => fileDependencies.has(e.fileId)), [deepslateErrors, fileDependencies])
+        setLocalErrors(runtime.errorsFor(file))
+        setRuntimeReady(true)
+    }, [file, contextFiles])
 
     const viewState: ViewState = useMemo(() => ({
         zoom, panX, panY, panZ, yLevel, zLevel, viewMode, seed, pixelSize: 2

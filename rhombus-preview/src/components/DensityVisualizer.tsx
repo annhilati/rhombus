@@ -1,5 +1,6 @@
 import React, { useRef, useMemo } from 'react'
-import { DensityFunction, NoiseGeneratorSettings, NoiseRouter, NormalNoise, RandomState, XoroshiroRandom, clampedMap } from 'deepslate'
+import { Identifier, WorldgenRegistries, NoiseGeneratorSettings, NoiseRouter, RandomState, XoroshiroRandom, clampedMap } from 'deepslate'
+import { loadDeepslateRuntime } from '../lib/deepslate'
 import CanvasVisualizer, { ViewState } from './CanvasVisualizer'
 import type { RhombusContextFile } from '../types'
 import { viridis } from '../lib/colormap'
@@ -15,8 +16,10 @@ export default function DensityVisualizer({ file, contextFiles }: DensityVisuali
 
     const parseResult = useMemo(() => {
         try {
+            loadDeepslateRuntime().registerFiles(contextFiles)
+            const id = Identifier.parse(file.id)
             if (registry === 'worldgen/density_function') {
-                const df = DensityFunction.fromJson(file.content)
+                const df = WorldgenRegistries.DENSITY_FUNCTION.getOrThrow(id)
 
                 return {
                     type: 'density',
@@ -35,7 +38,7 @@ export default function DensityVisualizer({ file, contextFiles }: DensityVisuali
                     }
                 }
             } else if (registry === 'worldgen/noise') {
-                const noiseSettings = NormalNoise.fromJson(file.content)
+                const noiseSettings = WorldgenRegistries.NOISE.getOrThrow(id)
 
                 return {
                     type: 'noise',
@@ -54,7 +57,7 @@ export default function DensityVisualizer({ file, contextFiles }: DensityVisuali
         } catch (err) {
             return { error: err instanceof Error ? err.message : String(err) }
         }
-    }, [file.content, registry, contextFiles])
+    }, [file, registry, contextFiles])
 
     const samplerCache = useRef<{ seed: bigint; factory: any; sampler: (x: number, y: number, z: number) => number } | null>(null)
 

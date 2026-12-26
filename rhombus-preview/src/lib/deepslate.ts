@@ -13,6 +13,7 @@
 import { Identifier, Registry } from 'deepslate'
 import type { RhombusContextFile } from '../types'
 import { patchState } from './deepslate-patch'
+import { fileKey, normalizeRegistryName } from './registry'
 
 let vanillaCache: Record<string, Record<string, any>> | null = null
 
@@ -45,13 +46,24 @@ export async function fetchVanillaData(): Promise<void> {
   vanillaCache = cache
 }
 
-/**
- * Interface representing the Deepslate runtime environment.
- * It holds any parse errors and provides a method to register new files into registries.
- */
+interface ParseError {
+  fileId: string
+  registry: string
+  error: string
+}
+
+// Deepslate registries are global. Only the currently installed snapshot can be
+// reused. A service refresh supplies a new files array even for an edited ID.
+let installed: {
+  files: RhombusContextFile[]
+  vanilla: Record<string, Record<string, unknown>> | null
+  errors: ParseError[]
+  dependencies: Map<string, Set<string>>
+} | undefined
+
 export interface DeepslateRuntime {
-  /** A list of errors encountered during parsing or validation, tagged by the file ID */
-  parseErrors: {fileId: string, error: string}[]
+  parseErrors: ParseError[]
+  errorsFor: (file: RhombusContextFile) => ParseError[]
   /** Clears the registries and registers the given files, logging any parse errors. */
   registerFiles: (files: RhombusContextFile[]) => void
 }
@@ -62,19 +74,36 @@ export interface DeepslateRuntime {
  * allowing Deepslate to sample blocks using those rules.
  */
 export function loadDeepslateRuntime(): DeepslateRuntime {
+  let dependencies = new Map<string, Set<string>>()
   return {
     parseErrors: [],
+    errorsFor(file) {
+      const reachable = new Set([fileKey(file)])
+      for (const key of reachable) {
+        for (const child of dependencies.get(key) ?? []) reachable.add(child)
+      }
+      return this.parseErrors.filter(e => reachable.has(fileKey({ registry: e.registry, id: e.fileId })))
+    },
     registerFiles(files: RhombusContextFile[]) {
+      if (installed?.files === files && installed.vanilla === vanillaCache) {
+        this.parseErrors = installed.errors
+        dependencies = installed.dependencies
+        return
+      }
+      installed = undefined
+      dependencies = new Map()
+      const sourceKeys = new Map<string, Map<unknown, string>>()
       this.parseErrors = [];
       patchState.errors = [];
       
       // Group files by registry
-      const filesByRegistry = new Map<string, Record<string, string>>()
+      const filesByRegistry = new Map<string, Record<string, unknown>>()
       for (const file of files) {
-        if (!filesByRegistry.has(file.registry)) {
-          filesByRegistry.set(file.registry, {})
+        const key = normalizeRegistryName(file.registry)
+        if (!filesByRegistry.has(key)) {
+          filesByRegistry.set(key, Object.create(null))
         }
-        filesByRegistry.get(file.registry)![file.id] = JSON.stringify(file.content)
+        filesByRegistry.get(key)![file.id] = file.content
       }
 
       // Phase 1: Populate all deepslate registries
@@ -111,12 +140,18 @@ export function loadDeepslateRuntime(): DeepslateRuntime {
         Object.entries(userData).forEach(([type, value]) => {
           try {
             patchState.currentFile = type;
-            const parsed = registry.parse(JSON.parse(value));
-            registry.register(Identifier.parse(type), parsed);
+            const parsed = registry.parse(value);
+            const id = Identifier.parse(type)
+            registry.register(id, parsed);
+            const sources = sourceKeys.get(id.toString()) ?? new Map()
+            sources.set(parsed, fileKey({ registry: lookupKey, id: type }))
+            sourceKeys.set(id.toString(), sources)
           } catch (e) {
             console.error(`[Phase 1] Error parsing ${key.path} ${type}:`, e);
-            this.parseErrors.push({ fileId: type, error: e instanceof Error ? e.message : String(e) })
+            this.parseErrors.push({ registry: lookupKey, fileId: type, error: e instanceof Error ? e.message : String(e) })
           } finally {
+            for (const error of patchState.errors) this.parseErrors.push({ ...error, registry: lookupKey })
+            patchState.errors = []
             patchState.currentFile = null;
           }
         })
@@ -132,9 +167,16 @@ export function loadDeepslateRuntime(): DeepslateRuntime {
             const parsedId = Identifier.parse(type);
             const obj = registry.get(parsedId);
             if (obj) {
-              const refsErrors = validateReferences(obj);
+              const children = new Set<string>()
+              const refsErrors = validateReferences(obj, new Set(), (id, value) => {
+                // A density and a noise may share an ID. The resolved holder
+                // identifies the registry unambiguously, unlike a JSON string.
+                const child = sourceKeys.get(id)?.get(value)
+                if (child) children.add(child)
+              })
+              dependencies.set(fileKey({ registry: lookupKey, id: type }), children)
               Array.from(new Set(refsErrors)).forEach(err => {
-                this.parseErrors.push({ fileId: type, error: err });
+                this.parseErrors.push({ registry: lookupKey, fileId: type, error: err });
               });
             }
           } catch (e) {
@@ -143,8 +185,7 @@ export function loadDeepslateRuntime(): DeepslateRuntime {
         });
       })
 
-      // Add non-aborting parse errors (like unknown types) from the monkey-patch
-      this.parseErrors.push(...patchState.errors);
+      installed = { files, vanilla: vanillaCache, errors: this.parseErrors, dependencies }
     },
   }
 }
@@ -154,7 +195,7 @@ export function loadDeepslateRuntime(): DeepslateRuntime {
  * Calling obj.value() on an unresolved deepslate Holder throws a "Missing key in..." error,
  * which this function catches and collects. This completely avoids hardcoding registry names.
  */
-export function validateReferences(obj: any, visited = new Set<any>()): string[] {
+export function validateReferences(obj: any, visited = new Set<any>(), onReference?: (id: string, value: unknown) => void): string[] {
     if (!obj || typeof obj !== 'object') return [];
     if (visited.has(obj)) return [];
     visited.add(obj);
@@ -164,7 +205,9 @@ export function validateReferences(obj: any, visited = new Set<any>()): string[]
     // Identify deepslate Holders by their shape, and force them to resolve
     if (typeof obj.value === 'function' && typeof obj.key === 'function') {
         try {
-            obj.value();
+            const value = obj.value();
+            const id = obj.key();
+            if (id) onReference?.(id.toString(), value);
         } catch (e: any) {
             if (e instanceof Error && e.message.startsWith('Missing key in')) {
                 // Reformats "Missing key in lithostitched:fast_noise_config: minecraft:hmm" 
@@ -185,7 +228,7 @@ export function validateReferences(obj: any, visited = new Set<any>()): string[]
     // Traverse recursively
     for (const key in obj) {
         if (Object.prototype.hasOwnProperty.call(obj, key)) {
-            errors.push(...validateReferences(obj[key], visited));
+            errors.push(...validateReferences(obj[key], visited, onReference));
         }
     }
     

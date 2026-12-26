@@ -3,12 +3,14 @@ import { Layout, Model, TabNode, Node, Actions, IJsonModel, DockLocation } from 
 import 'flexlayout-react/style/dark.css';
 
 import FileviewPane from './FileviewPane';
+import { activeFileKey } from '../lib/workspace';
 import { fileKey, normalizeRegistryName, prettyRegistryTitle } from '../lib/registry';
 import type { RhombusContextFile } from '../types';
 
 interface WorkspaceProps {
     files: RhombusContextFile[];
     selectedFile: RhombusContextFile | null;
+    onActiveFileChange: (key: string | null) => void;
     onSelectFile: (file: RhombusContextFile) => void;
 }
 
@@ -98,7 +100,7 @@ export interface WorkspaceRef {
     openFile: (file: RhombusContextFile, newTab: boolean) => void;
 }
 
-const Workspace = forwardRef<WorkspaceRef, WorkspaceProps>(({ files, selectedFile, onSelectFile }, ref) => {
+const Workspace = forwardRef<WorkspaceRef, WorkspaceProps>(({ files, selectedFile, onSelectFile, onActiveFileChange }, ref) => {
     const [model] = useState(() => {
         try {
             const saved = localStorage.getItem('rhombus.workspace');
@@ -189,6 +191,11 @@ const Workspace = forwardRef<WorkspaceRef, WorkspaceProps>(({ files, selectedFil
     useEffect(() => {
         if (selectedFile && !hasLoadedInitial.current) {
             hasLoadedInitial.current = true;
+            const restored = activeFileKey(model);
+            if (restored) {
+                onActiveFileChange(restored);
+                return;
+            }
             const key = fileKey(selectedFile);
             const name = selectedFile.id || 'Unknown';
             
@@ -199,10 +206,13 @@ const Workspace = forwardRef<WorkspaceRef, WorkspaceProps>(({ files, selectedFil
                     id: key,
                     name: name,
                     config: { fileKey: key, viewMode: 'combined' }
-                }, 'main-tabset', DockLocation.CENTER, -1, true));
+                }, (model.getActiveTabset() ?? model.getFirstTabSet()).getId(), DockLocation.CENTER, -1, true));
+            } else {
+                model.doAction(Actions.selectTab(key));
             }
+            onActiveFileChange(activeFileKey(model));
         }
-    }, [selectedFile, model]);
+    }, [selectedFile, model, onActiveFileChange]);
 
     const factory = (node: TabNode) => {
         return <TabContentWrapper node={node} files={files} onSelectFile={onSelectFile} />;
@@ -253,7 +263,10 @@ const Workspace = forwardRef<WorkspaceRef, WorkspaceProps>(({ files, selectedFil
                 onExternalDrag={onExternalDrag}
                 onAuxMouseClick={onAuxMouseClick}
                 realtimeResize={true}
-                onModelChange={(model: Model) => {localStorage.setItem('rhombus.workspace', JSON.stringify(model.toJson()))}}
+                onModelChange={(model: Model) => {
+                    onActiveFileChange(activeFileKey(model));
+                    localStorage.setItem('rhombus.workspace', JSON.stringify(model.toJson()));
+                }}
             />
         </div>
     );

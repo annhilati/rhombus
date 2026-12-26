@@ -1,3 +1,5 @@
+import { getNiceTicks, formatTick } from './graphAxis';
+
 export type SplineValue = number | string | SplineDF;
 
 export interface SplinePoint {
@@ -35,48 +37,6 @@ function getPossibleValues(val: SplineValue): number[] {
     return vals;
   }
   return [];
-}
-
-/**
- * Rounds a number to a "nice" human-readable number (like 1, 2, 5, or 10) times a power of 10.
- * Used internally to calculate spacing for graph axis ticks.
- */
-function niceNum(range: number, round: boolean): number {
-  if (range === 0) return 0;
-  const exponent = Math.floor(Math.log10(range));
-  const fraction = range / Math.pow(10, exponent);
-  let niceFraction;
-  if (round) {
-    if (fraction < 1.5) niceFraction = 1;
-    else if (fraction < 3) niceFraction = 2;
-    else if (fraction < 7) niceFraction = 5;
-    else niceFraction = 10;
-  } else {
-    if (fraction <= 1) niceFraction = 1;
-    else if (fraction <= 2) niceFraction = 2;
-    else if (fraction <= 5) niceFraction = 5;
-    else niceFraction = 10;
-  }
-  return niceFraction * Math.pow(10, exponent);
-}
-
-/**
- * Computes an appropriate set of graph axis ticks and nice boundaries for a given minimum and maximum value.
- */
-function getNiceTicks(min: number, max: number, maxTicks = 5) {
-  if (min === max) {
-    return { ticks: [min], niceMin: min - 1, niceMax: min + 1 };
-  }
-  const range = niceNum(max - min, false);
-  const tickSpacing = niceNum(range / (maxTicks - 1), true);
-  const niceMin = Math.floor(min / tickSpacing) * tickSpacing;
-  const niceMax = Math.ceil(max / tickSpacing) * tickSpacing;
-  
-  const ticks = [];
-  for (let t = niceMin; t <= niceMax + 1e-9; t += tickSpacing) {
-    ticks.push(Math.abs(t) < 1e-9 ? 0 : t);
-  }
-  return { ticks, niceMin, niceMax };
 }
 
 /**
@@ -121,9 +81,8 @@ export function renderSplineSVG(spline: SplineDF): { type: 'success', svg: strin
     }
   }
   
-  if (minX === maxX) { minX -= 1; maxX += 1; }
-  if (minY === maxY) { minY -= 1; maxY += 1; }
-  
+  if (!Number.isFinite(maxX - minX) || !Number.isFinite(maxY - minY)) return null;
+
   const xTicksObj = getNiceTicks(minX, maxX, 5);
   minX = xTicksObj.niceMin;
   maxX = xTicksObj.niceMax;
@@ -152,6 +111,7 @@ export function renderSplineSVG(spline: SplineDF): { type: 'success', svg: strin
       const dx = p1.x - p0.x;
       const c0x = p0.x + dx / 3, c0y = p0.y + (dx / 3) * p0.d;
       const c1x = p1.x - dx / 3, c1y = p1.y - (dx / 3) * p1.d;
+      if (![mapX(c0x), mapY(c0y), mapX(c1x), mapY(c1y)].every(Number.isFinite)) return null;
       path += ` C ${mapX(c0x)} ${mapY(c0y)}, ${mapX(c1x)} ${mapY(c1y)}, ${mapX(p1.x)} ${mapY(p1.y)}`;
     }
     
@@ -163,7 +123,6 @@ export function renderSplineSVG(spline: SplineDF): { type: 'success', svg: strin
   const zeroY = minY <= 0 && maxY >= 0 ? mapY(0) : height - padBottom;
   const zeroX = minX <= 0 && maxX >= 0 ? mapX(0) : padX;
   
-  const formatTick = (n: number) => Number.isInteger(n) ? n.toString() : n.toFixed(2).replace(/\.?0+$/, '');
 
   const xAxisTicks = xTicksObj.ticks.map(t => 
     `<text x="${mapX(t)}" y="${height - padBottom + 15}" fill="#aaa" font-size="10" font-family="sans-serif" text-anchor="middle">${formatTick(t)}</text>`

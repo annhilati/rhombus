@@ -20,10 +20,6 @@ function toJavaInt(val: number): number {
   if (Number.isNaN(val)) return 0;
   if (val >= 2147483647) return 2147483647;
   if (val <= -2147483648) return -2147483648;
-  const rounded = Math.round(val);
-  if (Math.abs(val - rounded) < 1e-5) {
-    return rounded;
-  }
   return Math.trunc(val);
 }
 

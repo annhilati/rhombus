@@ -144,9 +144,10 @@ export class Upscale extends DensityFunction {
   }
 
   compute(context: DensityFunction.Context): number {
-    const blockX = context.x;
-    const blockY = context.y;
-    const blockZ = context.z;
+    // Coefficients are indexed by integer block coordinates, including below zero.
+    const blockX = Math.floor(context.x);
+    const blockY = Math.floor(context.y);
+    const blockZ = Math.floor(context.z);
 
     const xInCell = floorMod(blockX, this.x.cellSize);
     const yInCell = floorMod(blockY, this.y.cellSize);
@@ -219,7 +220,19 @@ export class Upscale extends DensityFunction {
   }
 
   range(): Interval {
-    return this.input.range();
+    const input = this.input.range();
+    // Catmull-Rom's two outer weights sum to -t(1-t)/2, at worst -1/8.
+    // Each separable pass can therefore extend either end by 1/8 of its span.
+    let { min, max } = input;
+    for (const axis of [this.x, this.z, this.y]) {
+      if (axis.mode === 'interpolate_cubic' && axis.cellSize > 1) {
+        const pad = (max - min) / 8;
+        if (!Number.isFinite(pad)) return Interval.INFINITE;
+        min -= pad;
+        max += pad;
+      }
+    }
+    return Interval.of(min, max);
   }
 
   static fromJson(obj: unknown, inputParser?: (obj: unknown) => DensityFunction): Upscale {

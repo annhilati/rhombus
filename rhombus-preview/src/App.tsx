@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar'
 import Resizer from './components/Resizer'
 import Workspace, { WorkspaceRef } from './components/Workspace'
 import DensityGraphVisualizer from './components/DensityGraphVisualizer'
+import { activeDensityKey } from './lib/workspace'
 
 import { getEventsEndpoint, fetchFilesFromService } from './lib/api'
 import { fileKey } from './lib/registry'
@@ -23,7 +24,7 @@ export default function App() {
     const [status, setStatus]                   = useState<'loading' | 'ready' | 'error'>('loading')
     const [error, setError]                     = useState<string | null>(null)
 
-    const [showGraphVisualizer, setShowGraphVisualizer] = useState(false)
+    const [graphKey, setGraphKey] = useState<string | null>(null)
 
     const [sidebarWidth, setSidebarWidth] = useLocalStorage('rhombus.sidebarWidth', 320)
     const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -110,12 +111,15 @@ export default function App() {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.ctrlKey && (e.key === 'g' || e.key === 'd')) {
                 e.preventDefault()
-                setShowGraphVisualizer(prev => !prev)
+                const active = activeDensityKey(files, selectedFileKey)
+                setGraphKey(prev => prev === active ? null : active)
             }
         }
         window.addEventListener('keydown', handleKeyDown)
         return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [])
+    }, [files, selectedFileKey])
+
+    useEffect(() => { setGraphKey(null) }, [selectedFileKey])
 
     const fileTree = useMemo(() => buildTree(files), [files])
 
@@ -143,7 +147,7 @@ export default function App() {
                     <Workspace ref={workspaceRef} files={files} selectedFile={selectedFile} onSelectFile={(f) => {
                         setSelectedFileKey(fileKey(f))
                         workspaceRef.current?.openFile(f, false)
-                    }} />
+                    }} onActiveFileChange={setSelectedFileKey} />
                 )}
             </main>
 
@@ -153,11 +157,11 @@ export default function App() {
                 </div>
             )}
 
-            {showGraphVisualizer && selectedFile && selectedFile.registry.endsWith('density_function') && (
+            {graphKey && selectedFile && graphKey === fileKey(selectedFile) && (
                 <DensityGraphVisualizer
                     file={selectedFile}
                     contextFiles={files}
-                    onClose={() => setShowGraphVisualizer(false)}
+                    onClose={() => setGraphKey(null)}
                 />
             )}
         </div>
