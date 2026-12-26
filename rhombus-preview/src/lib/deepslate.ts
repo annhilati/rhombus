@@ -14,7 +14,12 @@ import { Identifier, Registry } from 'deepslate'
 import type { RhombusContextFile } from '../types'
 import { patchState } from './deepslate-patch'
 
-let vanillaCache: Record<string, Record<string, any>> | null = null
+export let vanillaCache: Record<string, Record<string, any>> | null = null
+
+// Workers receive the same snapshot as the viewer, including offline sessions.
+export function setVanillaCache(cache: typeof vanillaCache) {
+  vanillaCache = cache
+}
 
 /**
  * Fetches vanilla noise and density function data from the Misode repository and caches it in memory.

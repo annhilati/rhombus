@@ -23,8 +23,10 @@ export interface CanvasVisualizerProps {
     onDraw: (
         image: ImageData,
         viewState: ViewState,
-        onError: (msg: string | null) => void
-    ) => void
+        onError: (msg: string | null) => void,
+        repaint: (x: number, y: number, width: number, height: number) => void
+    ) => void | (() => void)
+    notice?: string
     renderTooltip: (
         viewState: ViewState,
         worldX: number,
@@ -33,7 +35,7 @@ export interface CanvasVisualizerProps {
     ) => ReactNode
 }
 
-export default function CanvasVisualizer({ file, contextFiles, initialViewMode, parseError, onDraw, renderTooltip }: CanvasVisualizerProps) {
+export default function CanvasVisualizer({ file, contextFiles, initialViewMode, parseError, onDraw, renderTooltip, notice }: CanvasVisualizerProps) {
     const wrapperRef = useRef<HTMLDivElement | null>(null)
     const canvasRef = useRef<HTMLCanvasElement | null>(null)
     const [zoom, setZoom] = useState(1)
@@ -130,7 +132,9 @@ export default function CanvasVisualizer({ file, contextFiles, initialViewMode, 
             return
         }
 
+        let cancelDraw: void | (() => void)
         const update = () => {
+            cancelDraw?.()
             const ctx2d = canvas.getContext('2d', { willReadFrequently: true })
             if (!ctx2d) return
             
@@ -149,7 +153,10 @@ export default function CanvasVisualizer({ file, contextFiles, initialViewMode, 
             
             const t0 = performance.now()
             try {
-                onDraw(image, viewState, setRuntimeError)
+                cancelDraw = onDraw(image, viewState, setRuntimeError, (x, y, w, h) => {
+                    ctx2d.putImageData(image, 0, 0, x, y, w, h)
+                    setRenderTimeMs(performance.now() - t0)
+                })
             } catch (e) {
                 setRuntimeError(e instanceof Error ? e.message : String(e))
                 return
@@ -162,7 +169,10 @@ export default function CanvasVisualizer({ file, contextFiles, initialViewMode, 
 
         const observer = new ResizeObserver(update)
         if (wrapperRef.current) observer.observe(wrapperRef.current)
-        return () => observer.disconnect()
+        return () => {
+            observer.disconnect()
+            cancelDraw?.()
+        }
     }, [viewState, runtimeReady, parseError, localErrors, onDraw])
 
     return (
@@ -279,6 +289,7 @@ export default function CanvasVisualizer({ file, contextFiles, initialViewMode, 
                     <div className="scale-text">{scale.blocks} blocks</div>
                 </div>
                 <canvas ref={canvasRef} className="visualizer-canvas" />
+                {notice && <div className="visualizer-tooltip" style={{ top: 'auto', bottom: 12 }}>{notice}</div>}
                 {(parseError || runtimeError) && (
                     <div className="error-banner">
                         <strong>Deepslate Error:</strong> {parseError || runtimeError}

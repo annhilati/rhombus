@@ -1,9 +1,10 @@
-import React, { useRef, useMemo, useState, useEffect } from 'react'
-import { NoiseGeneratorSettings, RandomState, FixedBiomeSource, Identifier, NoiseChunkGenerator, Chunk, ChunkPos, WorldgenRegistries } from 'deepslate'
-import CanvasVisualizer, { ViewState } from './CanvasVisualizer'
-
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { NoiseSettings } from 'deepslate'
+import CanvasVisualizer, { type CanvasVisualizerProps, type ViewState } from './CanvasVisualizer'
 import type { RhombusContextFile } from '../types'
+import { vanillaCache } from '../lib/deepslate'
 import { normalizeRegistryName } from '../lib/registry'
+import { blockName, chunkLimit, planTerrain, TerrainQueue, type TerrainSetup, type Tile } from '../lib/terrain'
 
 interface TerrainVisualizerProps {
     file: RhombusContextFile
@@ -29,213 +30,89 @@ const BlockColors: Record<string, [number, number, number]> = {
     'minecraft:end_stone': [200, 200, 140],
 }
 
-class ChunkCache {
-    settings: NoiseGeneratorSettings
-    state: RandomState
-    generator: NoiseChunkGenerator
-    cache: Map<string, Chunk>
-    pendingChunks: Set<string>
-    viewMode: string
-    yLevel: number
-    zLevel: number
-    onUpdate: () => void
-    destroyed: boolean = false
-    
-    constructor(settings: NoiseGeneratorSettings, seed: bigint, viewMode: string, yLevel: number, zLevel: number, onUpdate: () => void) {
-        this.settings = settings
-        this.state = new RandomState(settings, seed)
-        const biomeSource = new FixedBiomeSource(Identifier.create('minecraft:plains'))
-        this.generator = new NoiseChunkGenerator(biomeSource, settings)
-        this.cache = new Map()
-        this.pendingChunks = new Set()
-        this.viewMode = viewMode
-        this.yLevel = yLevel
-        this.zLevel = zLevel
-        this.onUpdate = onUpdate
-    }
-    
-    destroy() {
-        this.destroyed = true
-        this.cache.clear()
-        this.pendingChunks.clear()
-    }
-
-    getBlock(x: number, y: number, z: number): string {
-        if (this.destroyed) return 'minecraft:air'
-        const { minY, height } = this.settings.noise
-        if (y < minY || y >= minY + height) {
-            return 'minecraft:air'
-        }
-        
-        const cx = Math.floor(x / 16)
-        const cz = Math.floor(z / 16)
-        const key = `${cx},${cz}`
-        
-        const chunk = this.cache.get(key)
-        if (chunk) {
-            try {
-                return chunk.getBlockState([x, y, z]).getName().toString()
-            } catch {
-                return 'minecraft:air'
-            }
-        }
-
-        if (!this.pendingChunks.has(key)) {
-            this.pendingChunks.add(key)
-            setTimeout(() => {
-                if (this.destroyed) return
-                const t0 = performance.now()
-                try {
-                    const newChunk = new Chunk(minY, height, ChunkPos.create(cx, cz))
-                    this.generator.buildTerrain(this.state, newChunk, false, Identifier.create('minecraft:plains'))
-                    
-                    this.cache.set(key, newChunk)
-                    const t1 = performance.now()
-                    console.log(`[Rhombus Debug] Chunk [${cx}, ${cz}] generated successfully in ${(t1 - t0).toFixed(2)}ms.`)
-                } catch (e) {
-                    console.error('Failed to generate chunk:', cx, cz, e)
-                    this.cache.set(key, new Chunk(minY, height, ChunkPos.create(cx, cz)))
-                } finally {
-                    this.pendingChunks.delete(key)
-                    this.onUpdate()
-                }
-            }, 0)
-        }
-        
-        return 'loading'
-    }
-}
-
 export default function TerrainVisualizer({ file, contextFiles }: TerrainVisualizerProps) {
+    const [notice, setNotice] = useState('')
+    const session = useRef<{
+        queue: TerrainQueue
+        setup: TerrainSetup
+        tiles: Map<string, Tile>
+    } | null>(null)
     const registry = normalizeRegistryName(file.registry)
-    const [, setTick] = useState(0)
-    const forceUpdate = () => setTick(t => t + 1)
-    
-    const parseResult = useMemo(() => {
-        try {
-            if (registry === 'worldgen/noise_settings') {
-                const settings = NoiseGeneratorSettings.fromJson(file.content)
-                return {
-                    type: 'terrain',
-                    factory: (seed: bigint, viewMode: string, yLevel: number, zLevel: number) => new ChunkCache(settings, seed, viewMode, yLevel, zLevel, forceUpdate)
+    const noise = useMemo(() => NoiseSettings.fromJson((file.content as { noise?: unknown })?.noise), [file.content])
+
+    useEffect(() => () => {
+        session.current?.queue.destroy()
+        session.current = null
+    }, [file.content, contextFiles])
+
+    const onDraw = useCallback<CanvasVisualizerProps['onDraw']>((image, view, onError, repaint) => {
+        const { width, height, data } = image
+        const { tiles, xs, ys, zs, clipped } = planTerrain(width, height, view, noise)
+        setNotice(clipped ? `Showing ${tiles.size} center chunks. Zoom in to see more detail.` : '')
+
+        if (session.current?.setup.seed !== view.seed ||
+            session.current.setup.settings !== file.content ||
+            session.current.setup.contextFiles !== contextFiles) {
+            session.current?.queue.destroy()
+            const setup = { settings: file.content, contextFiles, seed: view.seed, vanilla: vanillaCache }
+            const worker = new Worker(new URL('../lib/terrain.worker.ts', import.meta.url), { type: 'module' })
+            session.current = { setup, queue: new TerrainQueue(worker, chunkLimit(noise.height)), tiles }
+            worker.postMessage(setup)
+        }
+        session.current.tiles = tiles
+
+        // Paint outside-world rows as air and unsampled margins in a neutral color.
+        const colorAt = (offset: number, rgb: number[]) => {
+            data[offset] = rgb[0]
+            data[offset + 1] = rgb[1]
+            data[offset + 2] = rgb[2]
+            data[offset + 3] = 255
+        }
+        for (let y = 0; y < height; y++) {
+            const outside = ys[y] < noise.minY || ys[y] >= noise.minY + noise.height
+            if (!outside && !clipped) continue
+            const color = outside ? BlockColors['minecraft:air'] : [35, 40, 50]
+            for (let x = 0; x < width; x++) colorAt((y * width + x) * 4, color)
+        }
+
+        let initial = true
+        const cancel = session.current.queue.draw(tiles, (tile, chunk) => {
+            for (let y = tile.y; y < tile.y + tile.height; y++) {
+                for (let x = tile.x; x < tile.x + tile.width; x++) {
+                    const offset = (y * width + x) * 4
+                    if (chunk) {
+                        const name = blockName(chunk, xs[x], ys[y] - noise.minY, zs[y])
+                        colorAt(offset, BlockColors[name] ?? [255, 0, 255])
+                    } else {
+                        const check = (Math.floor(x / 4) + Math.floor(y / 4)) % 2 === 0
+                        colorAt(offset, check ? [230, 230, 230] : [200, 200, 200])
+                    }
                 }
             }
-            return { error: `Unsupported registry for terrain: ${registry}` }
-        } catch (err) {
-            return { error: err instanceof Error ? err.message : String(err) }
-        }
-    }, [file.content, registry])
+            if (!initial) repaint(tile.x, tile.y, tile.width, tile.height)
+        }, onError)
+        initial = false
+        return cancel
+    }, [file.content, contextFiles, noise])
 
-    const cacheRef = useRef<{ seed: bigint, viewMode: string, yLevel: number, zLevel: number, factory: any, cache: ChunkCache } | null>(null)
-
-    useEffect(() => {
-        return () => {
-            if (cacheRef.current) {
-                cacheRef.current.cache.destroy()
-            }
+    const renderTooltip = (view: ViewState, worldX: number, worldY: number, worldZ: number) => {
+        const x = Math.floor(worldX)
+        const y = Math.floor(view.viewMode === 'top' ? view.yLevel : worldY)
+        const z = Math.floor(view.viewMode === 'side' ? view.zLevel : worldZ)
+        const key = `${Math.floor(x / 16)},${Math.floor(z / 16)}`
+        const current = session.current
+        let name = 'Loading chunk…'
+        if (y < noise.minY || y >= noise.minY + noise.height) name = 'minecraft:air'
+        else if (current?.setup.seed === view.seed) {
+            const chunk = current.queue.cache.get(key)
+            if (!current.tiles.has(key)) name = 'Zoom in to sample'
+            else if (chunk) name = blockName(chunk, x, y - noise.minY, z)
         }
-    }, [])
-
-    const onDraw = (image: ImageData, viewState: ViewState, onError: (msg: string | null) => void) => {
-        if ('error' in parseResult) {
-            onError(parseResult.error ?? null)
-            return
-        }
-
-        if (
-            cacheRef.current?.seed !== viewState.seed ||
-            cacheRef.current?.viewMode !== viewState.viewMode ||
-            cacheRef.current?.yLevel !== viewState.yLevel ||
-            cacheRef.current?.zLevel !== viewState.zLevel ||
-            cacheRef.current?.factory !== parseResult.factory
-        ) {
-            cacheRef.current?.cache.destroy()
-            cacheRef.current = {
-                seed: viewState.seed,
-                viewMode: viewState.viewMode,
-                yLevel: viewState.yLevel,
-                zLevel: viewState.zLevel,
-                factory: parseResult.factory,
-                cache: parseResult.factory(viewState.seed, viewState.viewMode, viewState.yLevel, viewState.zLevel)
-            }
-        }
-        
-        const chunkCache = cacheRef.current.cache
-        const { width, height } = image
-        const { panX, panY, panZ, zoom, pixelSize, viewMode, yLevel, zLevel } = viewState
-        const rectWidth = width * pixelSize
-        const rectHeight = height * pixelSize
-
-        for (let py = 0; py < height; py += 1) {
-            for (let px = 0; px < width; px += 1) {
-                const worldX = panX + (px * pixelSize - rectWidth / 2) / zoom
-                
-                let blockX = Math.floor(worldX)
-                let blockY = 0
-                let blockZ = 0
-                
-                if (viewMode === 'top') {
-                    const worldZ = panZ + (py * pixelSize - rectHeight / 2) / zoom
-                    blockY = Math.floor(yLevel)
-                    blockZ = Math.floor(worldZ)
-                } else {
-                    const worldY = panY - (py * pixelSize - rectHeight / 2) / zoom
-                    blockY = Math.floor(worldY)
-                    blockZ = Math.floor(zLevel)
-                }
-                
-                const blockName = chunkCache.getBlock(blockX, blockY, blockZ)
-                let color: [number, number, number]
-                
-                if (blockName === 'loading') {
-                    // Checkerboard pattern for loading chunks
-                    const isCheck = (Math.floor(px / 4) + Math.floor(py / 4)) % 2 === 0
-                    color = isCheck ? [230, 230, 230] : [200, 200, 200]
-                } else {
-                    color = BlockColors[blockName] || [255, 0, 255] // magenta for unknown
-                }
-                
-                const offset = (py * width + px) * 4
-                image.data[offset] = color[0]
-                image.data[offset + 1] = color[1]
-                image.data[offset + 2] = color[2]
-                image.data[offset + 3] = 255
-            }
-        }
-    }
-
-    const renderTooltip = (viewState: ViewState, worldX: number, worldY: number, worldZ: number) => {
-        if ('error' in parseResult) return null
-        
-        if (
-            cacheRef.current?.seed !== viewState.seed ||
-            cacheRef.current?.viewMode !== viewState.viewMode ||
-            cacheRef.current?.yLevel !== viewState.yLevel ||
-            cacheRef.current?.zLevel !== viewState.zLevel ||
-            cacheRef.current?.factory !== parseResult.factory
-        ) {
-            cacheRef.current?.cache.destroy()
-            cacheRef.current = {
-                seed: viewState.seed,
-                viewMode: viewState.viewMode,
-                yLevel: viewState.yLevel,
-                zLevel: viewState.zLevel,
-                factory: parseResult.factory,
-                cache: parseResult.factory(viewState.seed, viewState.viewMode, viewState.yLevel, viewState.zLevel)
-            }
-        }
-        
-        const chunkCache = cacheRef.current.cache
-        const bx = Math.floor(worldX)
-        const by = Math.floor(worldY)
-        const bz = Math.floor(worldZ)
-        const blockName = chunkCache.getBlock(bx, by, bz)
-        
         return (
             <>
-                x: {bx} y: {by} z: {bz}
+                x: {x} y: {y} z: {z}
                 <br/>
-                Block: <strong>{blockName === 'loading' ? 'Lade Chunk...' : blockName}</strong>
+                Block: <strong>{name}</strong>
             </>
         )
     }
@@ -244,7 +121,8 @@ export default function TerrainVisualizer({ file, contextFiles }: TerrainVisuali
         <CanvasVisualizer
             file={file}
             contextFiles={contextFiles}
-            parseError={'error' in parseResult ? (parseResult.error ?? null) : null}
+            parseError={registry === 'worldgen/noise_settings' ? null : `Unsupported registry for terrain: ${registry}`}
+            notice={notice}
             onDraw={onDraw}
             renderTooltip={renderTooltip}
             initialViewMode="side"
