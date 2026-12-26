@@ -1,3 +1,5 @@
+"""Experimental surface rules for source checkouts. Excluded from the rhombus wheel."""
+
 from rhombus_material.condition import Condition, SimpleCondition
 from rhombus_material.material import Material
 from rhombus_material import models as t
