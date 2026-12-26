@@ -187,7 +187,12 @@ class DatapackResourceConfig[T: DatapackResource](RhombusObject, DatapackNodeCon
     @classmethod
     def from_dict(cls, data: JSONDict) -> Self:
         """Creates an instance of the resource from a dictionary."""
-        return cls._resource_type.deserialize_toplevel(data)
+        return cls._from_resource(cls._resource_type.deserialize_toplevel(data))
+
+    @classmethod
+    def _from_resource(cls, resource: T) -> Self:
+        """Override when the configuration and the serialized node use different fields."""
+        return cls(**resource.fields)
     
     
     @classmethod
@@ -204,7 +209,7 @@ class DatapackResourceConfig[T: DatapackResource](RhombusObject, DatapackNodeCon
 
         identifier = "minecraft:" + identifier if ":" not in identifier else identifier
 
-        file = dp[cls._resource_type.fileclass][identifier]
+        file = dp[cls._resource_type.fileclass].get(identifier)
         if file is None:
             return None
 

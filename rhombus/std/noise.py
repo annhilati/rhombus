@@ -14,7 +14,7 @@ __all__ = [
     "cellular_noise"
 ]
 
-from typing import Literal, ClassVar
+from typing import Literal, ClassVar, Self
 import math as pymath
 import uuid
 
@@ -69,6 +69,17 @@ class Noise(DatapackResourceConfig):
     base_amplitude: float = 1.0
     normalize: bool | Literal["legacy"] = True 
 
+
+    @classmethod
+    def _from_resource(cls, resource: vt.NoiseDefinition) -> Self:
+        if resource.base_octave is None:
+            raise ValueError("Missing base octave for noise")
+        amplitudes = resource.amplitude_modifiers
+        if amplitudes is None:
+            if runtime.rho.datapack_version < 113:
+                raise ValueError("Missing amplitudes for legacy noise")
+            amplitudes = [1.0] * resource.octave_count
+        return cls(resource.base_octave, list(amplitudes), resource.base_amplitude, resource.normalize)
 
     def build(self) -> vt.NoiseDefinition:
         if runtime.rho.datapack_version is not None and runtime.rho.datapack_version < 113:
