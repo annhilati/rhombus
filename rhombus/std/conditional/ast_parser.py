@@ -82,23 +82,44 @@ def _dsl_if_block_helper(
             vals, flow, ret = false_fn(*args)
         return vals, flow, ret
 
+def _dsl_chain(left, *steps):
+    """Evaluate adjacent comparisons in order, keeping the last result intact."""
+    __tracebackhide__ = True
+    from rhombus.std.conditional.fluent import Condition
+    pending = None
+    for index, (operand, compare) in enumerate(steps):
+        right = operand()
+        result = compare(left, right)
+        if index == len(steps) - 1:
+            return result if pending is None else _dsl_and(pending, lambda value=result: value)
+        if isinstance(result, Condition):
+            pending = result if pending is None else pending & result
+        elif not result:
+            return result if pending is None else False
+        left = right
+
 def _dsl_and(a, b_fn):
     __tracebackhide__ = True
     from rhombus.std.conditional.fluent import Condition
     if isinstance(a, Condition):
-        return a & b_fn()
+        b = b_fn()
+        if isinstance(b, Condition):
+            return a & b
+        return a if b else False
     return a and b_fn()
 
 def _dsl_or(a, b_fn):
     __tracebackhide__ = True
     from rhombus.std.conditional.fluent import Condition
     if isinstance(a, Condition):
-        return a | b_fn()
+        b = b_fn()
+        if isinstance(b, Condition):
+            return a | b
+        return True if b else a
     return a or b_fn()
 
-def _dsl_not(a_fn):
+def _dsl_not(a):
     __tracebackhide__ = True
-    a = a_fn()
     from rhombus.std.conditional.fluent import Condition
     if isinstance(a, Condition):
         return ~a
@@ -116,13 +137,14 @@ def _dsl_with_block_helper(context_manager, body_fn, *args):
         # Standard context manager (fallback for normal Python)
         with context_manager:
             return body_fn(*args)
-        return args, False, None
+        return args, None, None
         
 CONDITIONAL_HELPERS = {
     "_dsl_is_nan": _dsl_is_nan,
     "_dsl_if_helper": _dsl_if_helper,
     "_dsl_if_block_helper": _dsl_if_block_helper,
     "_dsl_with_block_helper": _dsl_with_block_helper,
+    "_dsl_chain": _dsl_chain,
     "_dsl_and": _dsl_and,
     "_dsl_or": _dsl_or,
     "_dsl_not": _dsl_not,
