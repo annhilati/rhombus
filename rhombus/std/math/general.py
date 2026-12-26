@@ -196,22 +196,23 @@ def pow(base: AnyDensity, exponent: AnyDensity) -> Density:
     @implementation(until=113)
     def pow():
         built_exponent = exponent.build()
-        if not isinstance(built_exponent, vt.constant):
+        if not isinstance(built_exponent, vt.constant) or not built_exponent.value.is_integer():
             raise ValueError("Can only raise to integer powers in datapack versions below 113")
-        if 0 <= py_builtins.abs(built_exponent.value) <= 3:
-            result = {
-                0: Density(vt.constant(1)),
-                1: base,
-                2: Density(vt.square(base.build())),
-                3: Density(vt.cube(base.build()))
-            }[py_builtins.int(built_exponent.value)]
+        magnitude = py_builtins.abs(int(built_exponent.value))
+        if magnitude == 0:
+            return Density(1)
+
+        factor = base.build()
+        if magnitude == 3:
+            result = vt.cube(factor)
         else:
-            result = base
-            for _ in range(py_builtins.abs(built_exponent.value) - 1):
-                result = Density(vt.mul(result.build(), base.build()))
-        if built_exponent.value < 0:
-            result = Density(vt.reciprocal(result.build()))
-        return result
+            # Start at the leading one, then double the power for each remaining bit.
+            result = factor
+            for bit in bin(magnitude)[3:]:
+                result = vt.square(result)
+                if bit == "1":
+                    result = vt.mul(result, factor)
+        return Density(vt.reciprocal(result) if built_exponent.value < 0 else result)
     
     @implementation
     def pow():
@@ -277,7 +278,7 @@ def clamp(df: AnyDensity, min: AnyDensity, max: AnyDensity) -> Density:
     built_max = max.build()
     if isinstance(built_min, vt.constant) and isinstance(built_max, vt.constant):
         return Density(vt.clamp(df.build(), built_min.value, built_max.value))
-    return Density(vt.max(max.build(), vt.min(min.build(), df.build())))
+    return Density(vt.max(built_min, vt.min(built_max, df.build())))
 
 
 @macro
