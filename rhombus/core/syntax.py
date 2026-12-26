@@ -7,6 +7,7 @@
 from typing import Callable, Any
 from collections.abc import Callable, Mapping
 import ast
+import functools
 import importlib.abc
 import importlib.machinery
 import importlib.util
@@ -35,6 +36,10 @@ class ConditionalTransformer(ast.NodeTransformer):
             if self.strip_root_decorator:
                 node.decorator_list = []
         self.generic_visit(node)
+        return node
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.AsyncFunctionDef:
+        # A synchronous helper cannot execute await, async for or async with.
         return node
 
     def visit_IfExp(self, node: ast.IfExp) -> Any:
@@ -91,36 +96,49 @@ class ConditionalTransformer(ast.NodeTransformer):
         
     def visit_Compare(self, node: ast.Compare) -> Any:
         self.generic_visit(node)
-        
-        if len(node.ops) == 1 and isinstance(node.comparators[0], ast.Name) and node.comparators[0].id == 'NaN':
-            op = node.ops[0]
+
+        if len(node.ops) == 1:
+            return self._comparison(node, node.left, node.ops[0], node.comparators[0])
+
+        # A thunk would move an assignment or yield into the wrong scope.
+        if any(isinstance(n, (ast.NamedExpr, ast.Yield, ast.YieldFrom)) for n in ast.walk(node)):
+            return node
+
+        # Delay each right operand until the previous comparison succeeds.
+        # Keep the operand and the comparison separate so the middle value can
+        # be reused without introducing temporary names into the user's scope.
+        steps = []
+        for op, right in zip(node.ops, node.comparators):
+            comparison = self._comparison(
+                node, ast.Name(id="left", ctx=ast.Load()), op, ast.Name(id="right", ctx=ast.Load()),
+                nan=isinstance(right, ast.Name) and right.id == "NaN",
+            )
+            operand = ast.Lambda(args=ast.arguments(), body=right)
+            compare = ast.Lambda(
+                args=ast.arguments(args=[ast.arg(arg="left"), ast.arg(arg="right")]),
+                body=comparison,
+            )
+            steps.append(ast.Tuple(elts=[operand, compare], ctx=ast.Load()))
+
+        call = ast.Call(func=ast.Name(id="_dsl_chain", ctx=ast.Load()), args=[node.left, *steps])
+        return ast.copy_location(call, node)
+
+    @staticmethod
+    def _comparison(node, left, op, right, *, nan=False):
+        if nan or (isinstance(right, ast.Name) and right.id == "NaN"):
             if isinstance(op, (ast.Eq, ast.NotEq)):
                 warnings.warn("Comparison with 'NaN' using '==' or '!=' is unreliable. Use 'is NaN' or 'is not NaN' instead to generate a valid condition.", SyntaxWarning, stacklevel=2)
             elif isinstance(op, (ast.Is, ast.IsNot)):
                 call = ast.Call(
                     func=ast.Name(id='_dsl_is_nan', ctx=ast.Load()),
-                    args=[node.left],
+                    args=[left],
                     keywords=[]
                 )
                 if isinstance(op, ast.IsNot):
-                    call = ast.UnaryOp(op=ast.Invert(), operand=call)
+                    call = ast.Call(func=ast.Name(id="_dsl_not", ctx=ast.Load()), args=[call])
                 return ast.copy_location(call, node)
 
-        if len(node.ops) <= 1:
-            return node
-            
-        boolop_values = []
-        left = node.left
-        for op, right in zip(node.ops, node.comparators):
-            comp = ast.Compare(left=left, ops=[op], comparators=[right])
-            comp = ast.copy_location(comp, node)
-            boolop_values.append(comp)
-            left = right
-            
-        new_node = ast.BoolOp(op=ast.And(), values=boolop_values)
-        new_node = ast.copy_location(new_node, node)
-        # Process the newly created BoolOp
-        return self.visit_BoolOp(new_node)
+        return ast.copy_location(ast.Compare(left=left, ops=[op], comparators=[right]), node)
         
     def visit_UnaryOp(self, node: ast.UnaryOp) -> Any:
         self.generic_visit(node)
@@ -128,14 +146,9 @@ class ConditionalTransformer(ast.NodeTransformer):
         if not isinstance(node.op, ast.Not):
             return node
             
-        operand_lambda = ast.Lambda(
-            args=ast.arguments(posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]),
-            body=node.operand
-        )
-        
         call = ast.Call(
             func=ast.Name(id='_dsl_not', ctx=ast.Load()),
-            args=[operand_lambda],
+            args=[node.operand],
             keywords=[]
         )
         return ast.copy_location(call, node)
@@ -266,6 +279,7 @@ class ConditionalTransformer(ast.NodeTransformer):
                 return res
 
             def visit_FunctionDef(self, n): return n
+            def visit_AsyncFunctionDef(self, n): return n
             def visit_ClassDef(self, n): return n
             
         def make_inner_func(name, statements):
@@ -444,13 +458,14 @@ class ConditionalTransformer(ast.NodeTransformer):
                     value=ast.Tuple(
                         elts=[
                             ast.Tuple(elts=[ast.Name(id=name, ctx=ast.Load()) for name in assigned_names], ctx=ast.Load()),
-                            ast.Constant(value=True),
+                            ast.Constant(value="return"),
                             ret_val
                         ],
                         ctx=ast.Load()
                     )
                 )
             def visit_FunctionDef(self, n): return n
+            def visit_AsyncFunctionDef(self, n): return n
             def visit_ClassDef(self, n): return n
             
         def make_inner_func(name, statements):
@@ -473,7 +488,7 @@ class ConditionalTransformer(ast.NodeTransformer):
                 value=ast.Tuple(
                     elts=[
                         ast.Tuple(elts=[ast.Name(id=n, ctx=ast.Load()) for n in assigned_names], ctx=ast.Load()),
-                        ast.Constant(value=False),
+                        ast.Constant(value=None),
                         ast.Constant(value=None)
                     ],
                     ctx=ast.Load()
@@ -573,22 +588,40 @@ def transform_ast(func: Callable, *, helpers: Mapping[str, Any] | None = None) -
     if not tree.body or not isinstance(tree.body[0], ast.FunctionDef):
         return func
 
-    transformer = ConditionalTransformer()
-    new_tree = transformer.visit(tree)
-    ast.increment_lineno(new_tree, n=start_lineno - 1)
-    ast.fix_missing_locations(new_tree)
+    # Compile inside a synthetic scope so references to enclosing variables
+    # remain free variables. Helpers can then be bound without writing into
+    # the user's module. Keep the original cells, including empty cells for
+    # names that are assigned later in the enclosing function.
+    cells = dict(zip(func.__code__.co_freevars, func.__closure__ or ()))
+    for name, value in (helpers or {}).items():
+        cells.setdefault(name, types.CellType(value))
 
-    func_globals = func.__globals__.copy()
-    if helpers:
-        func_globals.update(helpers)
+    body = ConditionalTransformer().visit(tree.body[0])
+    body.name = "_dsl_body"  # Avoid capturing recursive calls as a new local.
+    body.type_params = []  # The original type parameters are already bound.
+    scope = ast.FunctionDef(
+        name="_dsl_scope",
+        args=ast.arguments(args=[ast.arg(arg=name) for name in cells]),
+        body=[body],
+    )
+    tree.body = [ast.copy_location(scope, body)]
+    ast.increment_lineno(tree, n=start_lineno - 1)
+    ast.fix_missing_locations(tree)
 
-    code = compile(new_tree, filename=func.__code__.co_filename, mode='exec')
-    local_ns = {}
-    exec(code, func_globals, local_ns)
-    
-    if func.__name__ in local_ns:
-        return local_ns[func.__name__]
-    return func
+    # Extract the code without executing the definition a second time.
+    # Re-evaluating defaults can run arbitrary side effects.
+    def nested(code, name):
+        return next(c for c in code.co_consts if isinstance(c, types.CodeType) and c.co_name == name)
+
+    module = compile(tree, filename=func.__code__.co_filename, mode="exec")
+    code = nested(nested(module, scope.name), body.name)
+    code = code.replace(co_name=func.__code__.co_name, co_qualname=func.__code__.co_qualname)
+    rewritten = types.FunctionType(
+        code, func.__globals__, func.__name__, func.__defaults__,
+        tuple(cells[name] for name in code.co_freevars),
+    )
+    rewritten.__kwdefaults__ = func.__kwdefaults__
+    return functools.update_wrapper(rewritten, func)
 
 
 _syntax_helpers: dict[str, Any] = {}
@@ -691,7 +724,7 @@ def compile_module_source(source: str, filename: str) -> types.CodeType | None:
     return compile(new_tree, filename=filename, mode="exec")
 
 
-_SYNTAX_CACHE_VERSION = 1
+_SYNTAX_CACHE_VERSION = 2
 
 
 def _get_cache_path(filename: str) -> str:
