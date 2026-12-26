@@ -8,6 +8,9 @@ __all__ = [
     "Unknown",
 ]
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+from graphlib import CycleError
 from typing import ClassVar, Self
 import warnings
 
@@ -19,6 +22,62 @@ from rhombus.core.node import (
 )
 from rhombus.core.utils import JSONDict, JSONValue, BeetFile
 from rhombus import runtime
+
+
+class _ReferenceReader:
+    """Share resolved nodes only for the duration of a single datapack read."""
+
+    def __init__(self):
+        self.pack = runtime.rho.datapack
+        self.inline = runtime.rho.deserialize_references_inline
+        self.versions = runtime.rho.versions.copy()
+        self.resolved: dict[str, DensityFunction] = {}
+        self.active: dict[str, None] = {}
+
+    def resolve(self, target: str) -> DensityFunction:
+        if target in self.resolved:
+            return self.resolved[target]
+        if target in self.active:
+            path = list(self.active)
+            cycle = path[path.index(target):] + [target]
+            raise CycleError("Circular density reference: " + " -> ".join(cycle), cycle)
+
+        file = self.pack[WorldgenDensityFunction].get(target)
+        if file is None:
+            return Reference(target)
+
+        self.active[target] = None
+        try:
+            definition = DensityFunction.deserialize_toplevel(file.data)
+            result = definition if self.inline else Reference(target, definition)
+            self.resolved[target] = result
+            return result
+        finally:
+            del self.active[target]
+
+
+_reader: ContextVar[_ReferenceReader | None] = ContextVar("density_reader", default=None)
+
+
+@contextmanager
+def _reference_scope():
+    reader = _reader.get()
+    if (
+        reader is not None
+        and reader.pack is runtime.rho.datapack
+        and reader.inline == runtime.rho.deserialize_references_inline
+        and reader.versions == runtime.rho.versions
+    ):
+        yield reader
+    else:
+        reader = _ReferenceReader()
+        with _reader.set(reader):
+            try:
+                yield reader
+            finally:
+                # Contexts copied by extensions can outlive the read.
+                reader.pack = None
+                reader.resolved.clear()
 
 
 # ======// DensityFunction Base Class //==========================================================//
@@ -73,7 +132,10 @@ class DensityFunction(DatapackNode):
                     )
                     return Unknown.deserialize_toplevel(data)
 
-                return target_class.deserialize_toplevel(data)
+                if runtime.rho.datapack is None:
+                    return target_class.deserialize_toplevel(data)
+                with _reference_scope():
+                    return target_class.deserialize_toplevel(data)
 
             # Literal constant
             elif isinstance(data, (int, float)):
@@ -159,13 +221,10 @@ class Reference(DensityFunction):
     def deserialize_inline(cls, data: str) -> Self | DensityFunction:
         data = "minecraft:" + data if ":" not in data else data
 
-        dp = runtime.rho.datapack
-        if dp is not None and (f := dp[WorldgenDensityFunction].get(data)) is not None:
-            if runtime.rho.deserialize_references_inline:
-                return DensityFunction.deserialize_toplevel(f.data)
-            return Reference(data, DensityFunction.deserialize_toplevel(f.data))
-
-        return Reference(data)
+        if runtime.rho.datapack is None:
+            return Reference(data)
+        with _reference_scope() as reader:
+            return reader.resolve(data)
 
     # deserialize_toplevel() is not a realistic scenario
 
@@ -236,5 +295,5 @@ class Unknown(DensityFunction):
     def deserialize_toplevel(cls, data: JSONDict) -> Self:
         return cls(data["type"], {k: v for k, v in data.items() if k != "type"})
 
-    def serialize_inline(self) -> JSONDict:
+    def serialize_toplevel(self) -> JSONDict:
         return self.data | {"type": self.id}

@@ -21,9 +21,12 @@ class DatapackResource(DatapackNode):
 
 
     def __eq__(self, other) -> bool:
-        if not isinstance(other, type(self)):
-            return False
-        return self.identifier == other.identifier
+        # Keep conflicting definitions distinct until compilation can report them.
+        return (
+            type(self) is type(other)
+            and self._reference == other._reference
+            and super().__eq__(other)
+        )
 
 
     @property
@@ -35,18 +38,15 @@ class DatapackResource(DatapackNode):
 
 
     def __copy__(self) -> Self:
-        if self.is_reference:
-            return self.refer(self._reference)
-        return self.__class__(**self.fields)
+        instance = super().__copy__()
+        object.__setattr__(instance, "_reference", self._reference)
+        return instance
 
 
     def __deepcopy__(self, memo: dict[int, Any]) -> Self:
-        if self._reference is not None:
-            return self.refer(self._reference)
-        new_fields = {
-            name: copy.deepcopy(value, memo) for name, value in self.fields.items()
-        }
-        return self.__class__(**new_fields)
+        instance = super().__deepcopy__(memo)
+        object.__setattr__(instance, "_reference", self._reference)
+        return instance
 
 
     def __repr__(self) -> str:
@@ -56,8 +56,7 @@ class DatapackResource(DatapackNode):
 
 
     def __hash__(self):
-        # We need to explicitely set it here again, because defining __eq__ sets __hash__ to None
-        return super().__hash__()
+        return hash((self._reference, super().__hash__()))
 
 
     # ======// Serialization //===================================================================//
@@ -95,7 +94,7 @@ class DatapackResource(DatapackNode):
         id = "minecraft:" + data if ":" not in data else data
         dp = runtime.rho.datapack
         if dp is not None and (file := dp[cls.fileclass].get(id)) is not None:
-            return cls.deserialize_toplevel(file.data)
+            return cls.deserialize_toplevel(file.data).named(id)
         return cls.refer(id)
 
 
