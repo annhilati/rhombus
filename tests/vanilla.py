@@ -4,7 +4,7 @@ from rhombus.std.conditional import range_choice
 import json
 
 if __name__ == "__main__":
-    rho.set_version(datapack=104)
+    rho.set_version(datapack=103)
 
 
 flat_cache       = macro(lambda df: Density(library.vanilla.legacy_types.flat_cache(Density(df).build())))
@@ -12,7 +12,7 @@ cache_2d         = macro(lambda df: Density(library.vanilla.legacy_types.cache_2
 quarter_negative = macro(lambda df: Density(library.vanilla.types.quarter_negative(Density(df).build())))
 half_negative    = macro(lambda df: Density(library.vanilla.types.half_negative(Density(df).build())))
 squeeze          = macro(lambda df: Density(library.vanilla.types.squeeze(Density(df).build())))
-weird_scaled_sampler = macro(lambda df, n, rvm: Density(library.vanilla.legacy_types.weird_scaled_sampler(Density(df).build(), n.build(), rvm)))
+weird_scaled_sampler = noises.weird_scaled_sampler
 # NOTE: This is may seem stupid, but for a patch-like solution with lambdas this is actually quite expressive
 
 noise_jagged = Noise(
@@ -1801,7 +1801,7 @@ final_destiny = min(
 )
 
 def test_vanilla_overworld(monkeypatch):
-    monkeypatch.setitem(rho.versions, "datapack", (104,))
+    monkeypatch.setitem(rho.versions, "datapack", (103,))
     files = final_destiny.compile("demo:root")
     assert any(identifier == "demo:root" for identifier, _ in files)
     for _, file in files:
