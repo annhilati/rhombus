@@ -381,13 +381,24 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
         node_label = getattr(self, "id", self.__class__.__name__)
 
         for parameter, value in self.fields.items():
+            meta = self.__class__.__rhombus_fields__.get(parameter)
+            if meta and not meta.is_present(active_env):
+                continue
+
             if value is None:
+                # The constructor permits partially built nodes. Only enforce
+                # required fields when writing a definition in the target format.
+                field = self.__dataclass_fields__[parameter]
+                if field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING:
+                    annotation = field.type
+                    if meta:
+                        annotation = meta.get_appropriate_type(active_env, annotation)
+                    if type(None) not in get_args(annotation):
+                        raise ValueError(f"Missing required field '{parameter}' for '{node_label}'")
                 continue
 
             json_key = parameter
-            if (meta := self.__class__.__rhombus_fields__.get(parameter)):
-                if not meta.is_present(active_env):
-                    continue
+            if meta:
                 json_key = meta.get_appropriate_key(active_env, default=parameter)
                 if meta.validate:
                     sig = inspect.signature(meta.validate)
@@ -624,7 +635,9 @@ def _deserialize_any[T](v: Any, t: type[T], *, top_level: bool) -> T:
             if t is float:
                 return float(v)
             if t is bool:
-                return bool(v)
+                if not isinstance(v, bool):
+                    raise ValueError(f"Expected a boolean, got {v!r}")
+                return v
             if t is type(None):
                 if v is None:
                     return None
