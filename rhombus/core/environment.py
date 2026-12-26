@@ -280,25 +280,27 @@ class ModExtension:
 
     **Example:**
     ```
-    from .functions import *
-    from .fast_noise_config import FastNoiseConfig, LithostitchedFastNoiseConfig
+    from rhombus.core.environment import ModExtension
+    from rhombus.core.models.density_function import DensityFunction
 
-    from rhombus.core.config import ModExtension
-    from rhombus.core.density_function import DensityFunction
-    from . import types
-
+    # Define the namespace before importing classes with versioned fields.
     __extension__ = ModExtension(
         namespace="lithostitched",
-        version=(1, 20),
-        preview_beet_file_extensions={LithostitchedFastNoiseConfig},
-        density_functions={
-            cls.id: cls
-            for name, cls in types.__dict__.items()
-            if isinstance(cls, type)
-            and issubclass(cls, DensityFunction)
-            and hasattr(cls, "id")
-        }
+        version=(1, 6, 0),
     )
+
+    from .functions import *
+    from .fast_noise_config import FastNoiseConfig, LithostitchedFastNoiseConfig
+    from . import types
+
+    __extension__.preview_beet_file_extensions.add(LithostitchedFastNoiseConfig)
+    __extension__.density_functions = {
+        cls.id: cls
+        for cls in vars(types).values()
+        if isinstance(cls, type)
+        and issubclass(cls, DensityFunction)
+        and hasattr(cls, "id")
+    }
     ```
 
     Parameters:
@@ -329,22 +331,18 @@ class ModExtension:
             
         if self.version is not None and self.namespace not in env.versions:
             env.versions[self.namespace] = self.version
-        if isinstance(self.density_functions, dict):
-            env.density_function_type_deserialization_register.update(self.density_functions)
-        else:
-            def _extract_all_known_ids(cls: type) -> list[str]:
-                if not hasattr(cls, "id"):
-                    return []
-                ids = [getattr(cls, "id")]
-                legacy = getattr(cls, "__rhombus_legacy_values__", {})
-                if "id" in legacy:
-                    ids.extend(legacy["id"].values())
-                return ids
+        functions = self.density_functions
+        if isinstance(functions, list):
+            functions = {cls.id: cls for cls in functions if getattr(cls, "id", None)}
 
-            for cls in self.density_functions:
-                for fid in _extract_all_known_ids(cls):
-                    if fid:
-                        env.density_function_type_deserialization_register[fid] = cls
+        registry = env.density_function_type_deserialization_register
+        for cls in functions.values():
+            legacy = getattr(cls, "__rhombus_legacy_values__", {})
+            for alias in legacy.get("id", {}).values():
+                if alias:
+                    registry[alias] = cls
+        # Explicit keys take priority over aliases, independent of declaration order.
+        registry.update(functions)
                         
         env.preview_beet_file_extensions.update(self.preview_beet_file_extensions)
 

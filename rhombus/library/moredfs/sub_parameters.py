@@ -66,6 +66,13 @@ class RandomSampler(CodecStruct):
     min: float = None
     max: float = field(None, validate=lambda x, s: x > s.min)
     
+    @classmethod
+    def deserialize_toplevel(cls, data: JSONDict) -> "RandomSampler":
+        # Before 2.1.2 sampler types carried the extension namespace.
+        if isinstance(name := data.get("type"), str):
+            data = {**data, "type": name.removeprefix("moredfs:")}
+        return super().deserialize_toplevel(data)
+
     def serialize_toplevel(self) -> JSONDict:
         data = super().serialize_toplevel()
 

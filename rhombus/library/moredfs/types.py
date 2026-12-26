@@ -80,6 +80,11 @@ class distance(DensityFunction, versions=("2.2.0", ...)):
     point1: Optional[list[DensityFunction]] = None
     point2: Optional[list[DensityFunction]] = None
 
+    def __post_init__(self):
+        if self.point1 is not None and self.point2 is not None:
+            if len(self.point1) != len(self.point2):
+                raise ValueError("Both distance points must have the same dimension")
+
 
 class div(DivisionFunctionBase):
     id: ClassVar[str] = "moredfs:div"

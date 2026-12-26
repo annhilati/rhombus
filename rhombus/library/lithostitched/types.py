@@ -60,18 +60,22 @@ class select(DensityFunction, versions=("1.6.0", ...)):
     @staticmethod
     def _deserialize_range(value: float | list[float]) -> float | tuple[float, float]:
         if isinstance(value, list):
-            return (value[0], value[1])
+            start, end = value
+            return (start, end)
         return value
 
     @staticmethod
     def _serialize_range(value: float | tuple[float, float]) -> float | list[float]:
         if isinstance(value, tuple):
-            return [value[0], value[1]]
+            start, end = value
+            return [start, end]
 
         return value
 
     @classmethod
     def deserialize_toplevel(cls, data: JSONDict) -> "select":
+        # Older Rhombus versions wrapped the three fields in an extra object.
+        data = data.get("select", data)
         return cls(
             DensityFunction.deserialize_inline(data["input"]),
             DensityFunction.deserialize_inline(data["fallback"]),
@@ -87,17 +91,15 @@ class select(DensityFunction, versions=("1.6.0", ...)):
     def serialize_toplevel(self) -> JSONDict:
         return {
             "type": self.id,
-            "select": {
-                "input": self.input.serialize_inline(),
-                "fallback": self.fallback.serialize_inline(),
-                "selections": [
-                    {
-                        "range": self._serialize_range(rng),
-                        "function": fn.serialize_inline(),
-                    }
-                    for rng, fn in self.selections
-                ],
-            },
+            "input": self.input.serialize_inline(),
+            "fallback": self.fallback.serialize_inline(),
+            "selections": [
+                {
+                    "range": self._serialize_range(rng),
+                    "function": fn.serialize_inline(),
+                }
+                for rng, fn in self.selections
+            ],
         }
 
 

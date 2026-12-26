@@ -99,7 +99,7 @@ def _create_argument_processor[**P, R](
                 if len(args) == 2 and args[1] is Ellipsis:
                     return tuple(resolve_value(v, args[0]) for v in val)
                 # tuple[T1, T2, ...]
-                return tuple(resolve_value(v, a) for v, a in zip(val, args))
+                return tuple(resolve_value(v, a) for v, a in zip(val, args, strict=True))
 
             if origin is dict and args:
                 k_hint, v_hint = args

@@ -122,12 +122,12 @@ def radius_3d():
 @macro
 def distance(
     distance_metric: DistanceMetric,
-    point1: tuple[AnyDensity],
-    point2: tuple[AnyDensity],
+    point1: tuple[AnyDensity, ...],
+    point2: tuple[AnyDensity, ...],
 ):
     "Computes distance between two n-dimensional points using a specific metric."
-    p1 = [d.AST for d in point1] if point1 is not None else None
-    p2 = [d.AST for d in point2] if point2 is not None else None
+    p1 = [d.build() for d in point1] if point1 is not None else None
+    p2 = [d.build() for d in point2] if point2 is not None else None
     return Density(types.distance(distance_metric, p1, p2))
 
 
@@ -426,7 +426,6 @@ class or_else_fallback_handler:
     def __exit__(self, exc_type, exc_val, exc_tb):
         pass
 
-@macro
 def fallback(df: AnyDensity) -> or_else_fallback_handler:
     """Opens a new `or_else` context block.
     All modified variables and return values within the block will be automatically

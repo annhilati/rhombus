@@ -654,7 +654,7 @@ def _deserialize_any[T](v: Any, t: type[T], *, top_level: bool) -> T:
             inner_t = args[0]
             return tuple(_deserialize_any(m, inner_t, top_level=False) for m in v)
         return tuple(
-            _deserialize_any(m, arg, top_level=False) for m, arg in zip(v, args)
+            _deserialize_any(m, arg, top_level=False) for m, arg in zip(v, args, strict=True)
         )
 
     if origin in (Union, types.UnionType):
