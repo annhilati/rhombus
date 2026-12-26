@@ -56,8 +56,9 @@ def resolve_path_to_module(p: Path) -> types.ModuleType | None:
 
 
 @cli.command()
-def help():
-    pass
+def help(ctx: typer.Context):
+    """Show the available commands and options."""
+    typer.echo(ctx.parent.get_help())
 
 
 @cli.command("preview")
