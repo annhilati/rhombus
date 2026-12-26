@@ -6,7 +6,9 @@ __all__ = [
 ]
 
 from typing import Any, Optional, Self, Callable, Hashable, get_type_hints, get_args
+from contextvars import ContextVar
 from types import EllipsisType
+from weakref import ref
 import inspect
 import functools
 import copy
@@ -32,16 +34,15 @@ class Deferred[T]:
         self,
         dispatcher: "LazyDispatcher" | Callable[..., T],
         args: tuple[Any, ...] = (),
-        kwargs: dict[str, Any] = {},
+        kwargs: dict[str, Any] | None = None,
         repr: Callable[[Self], str] | None = None,
     ):
         self.dispatcher = dispatcher
         self.args = args
-        self.kwargs = kwargs
+        self.kwargs = {} if kwargs is None else kwargs
         self.repr_func = repr
 
-        self._cached_key: Any = ...
-        self._cached_node: Any = ...
+        self._cached: tuple[Hashable, T] | None = None
 
     @classmethod
     def fabricate[T](
@@ -136,12 +137,21 @@ class Deferred[T]:
         return f"{name}({', '.join(parts)})"
 
     def build(self, cache_key: Hashable | None = None, *, env: RhombusEnvironment | None = None) -> T:
+        if env is not None:
+            # Nested macros can call build() without passing the outer environment.
+            from rhombus.runtime import rho
+            if env is not rho and rho._ctxvar.get() is not env:
+                with rho._ctxvar.set(env):
+                    return self.build(cache_key, env=env)
+
         effective_key = cache_key
         if effective_key is None and hasattr(self.dispatcher, "cache_key"):
             effective_key = self.dispatcher.cache_key(env)
 
-        if effective_key is not None and self._cached_key == effective_key and self._cached_node is not ...:
-            return self._cached_node
+        # Publish and read the pair together, even when two builds share this node.
+        cached = self._cached
+        if effective_key is not None and cached is not None and cached[0] == effective_key:
+            return cached[1]
 
         if isinstance(self.dispatcher, LazyDispatcher):
             result = self.dispatcher._execute_for_version(env, *self.args, **self.kwargs) # type: ignore
@@ -209,8 +219,7 @@ class Deferred[T]:
         result = _deep_build(result)
 
         if effective_key is not None:
-            self._cached_key = effective_key
-            self._cached_node = result
+            self._cached = (effective_key, result)
         return result
 
 
@@ -245,23 +254,24 @@ class LazyDispatcher:
     def __hash__(self) -> int:
         return hash(self.func)
 
-    def cache_key(self, env: RhombusEnvironment | None = None) -> tuple[Any, ...]:
-        if env is None:
-            from rhombus import runtime
-            env = runtime.rho
-        return (env.datapack_version, frozenset(env.versions.items()))
+    def cache_key(self, env: RhombusEnvironment | None = None) -> tuple[Any, ...] | None:
+        from rhombus.runtime import rho
+        if env is None or env is rho:
+            env = rho._get_instance()
+        # A Beet pack can change in place without a corresponding version change.
+        if env.datapack is not None:
+            return None
+        return (ref(env), frozenset(env.versions.items()), env.deserialize_references_inline, env.human_readable_names)
 
     def _execute_for_version(self, env: RhombusEnvironment | None, *args: Any, **kwargs: Any) -> Any:
         if env is None:
             from rhombus import runtime
             env = runtime.rho
 
-        _implementation_registrations.clear()
-
-        result = self.func(*args, **kwargs)
-
-        impls = list(_implementation_registrations)
-        _implementation_registrations.clear()
+        # Each invocation owns its registrations. Restore the parent even on failure.
+        with _implementation_registrations.set(()):
+            result = self.func(*args, **kwargs)
+            impls = _implementation_registrations.get()
 
         if not impls:
             return result
@@ -293,25 +303,32 @@ class LazyDispatcher:
                 parsed_impls.append((p_since, p_until, impl_func))
 
         def _invoke(impl_f: Callable) -> Any:
-            sig = inspect.signature(impl_f)
-            if not sig.parameters:
-                return impl_f()
-            return impl_f(*args, **kwargs)
+            # An implementation is no longer collecting declarations. In a nested
+            # build it must not register functions in the caller's scope either.
+            with _implementation_registrations.set(None):
+                if not inspect.signature(impl_f).parameters:
+                    return impl_f()
+                return impl_f(*args, **kwargs)
 
-        def _check(req_tuple: tuple[str, tuple[int, ...]]) -> bool:
+        def _check(req_tuple: tuple[str, VersionTuple]) -> bool | None:
             ns, req_v = req_tuple
-            return env._check_version(req_v, namespace=ns) is True
+            return env._check_version(req_v, namespace=ns)
 
         valid_impls = []
         for p_since, p_until, impl_func in parsed_impls:
-            if p_since is not None and not _check(p_since):
+            if p_since is not None and _check(p_since) is not True:
                 continue
-            if p_until is not None and _check(p_until):
+            if p_until is not None and _check(p_until) is not False:
                 continue
             valid_impls.append(impl_func)
             
+        if len(valid_impls) > 1:
+            raise ValueError(
+                f"Multiple matching implementations for macro '{self.__name__}' "
+                f"with versions {env.versions}. Check for overlapping ranges."
+            )
         if valid_impls:
-            return _invoke(valid_impls[-1])
+            return _invoke(valid_impls[0])
 
         if default_impl is not None:
             return _invoke(default_impl)
@@ -321,13 +338,14 @@ class LazyDispatcher:
         )
 
 
-_implementation_registrations: list[
-    tuple[
-        DatapackVersion | VersionString | VersionTuple | None,
-        DatapackVersion | VersionString | VersionTuple | None,
-        Callable
-    ]
-] = []
+type _Implementation = tuple[
+    DatapackVersion | VersionString | VersionTuple | None,
+    DatapackVersion | VersionString | VersionTuple | None,
+    Callable,
+]
+_implementation_registrations: ContextVar[tuple[_Implementation, ...] | None] = ContextVar(
+    "rhombus_implementations", default=None
+)
 
 
 def register_implementation(
@@ -336,8 +354,11 @@ def register_implementation(
     since: DatapackVersion | VersionString | VersionTuple | None = None,
     until: DatapackVersion | VersionString | VersionTuple | None = None
 ) -> None:
-    _implementation_registrations.append((since, until, func))
+    registrations = _implementation_registrations.get()
+    if registrations is None:
+        raise RuntimeError("Implementations must be declared inside a macro.")
+    _implementation_registrations.set((*registrations, (since, until, func)))
 
 
 def has_implementation_registrations() -> bool:
-    return len(_implementation_registrations) > 0
+    return bool(_implementation_registrations.get())

@@ -255,7 +255,8 @@ def implementation(
     until: DatapackVersion | VersionString | VersionTuple = None
 ):
     """Decorator for inner functions inside a macro to register them as implementations.
-    If 'until' is None, it acts as the default fallback implementation.
+    Ranges include `since` and exclude `until`. Only one range may match the
+    active versions. Omit both bounds to declare a fallback implementation.
     """
     def decorator(f: Callable):
         f_resolved = _create_argument_resolver(f)

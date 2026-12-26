@@ -165,7 +165,7 @@ def upscale(
         warnings.warn("In datapack versions before 118 the interpolation cell size is derived from the noise settings. Passed cell size parameters will not take effect.")
         return Density.partitioned(lt.interpolated(df.build())) # this should not be cached because it worsens performance
     
-    @implementation(until=125)
+    @implementation(since=118, until=125)
     def interpolated():
         if any(mode != "interpolate_linear" for mode in (x_mode, y_mode, z_mode)):
             warnings.warn("In datapack versions before 125 the interpolation mode cannot be set. A procedure identical to the 'interpolate_linear' mode will be used instead.")

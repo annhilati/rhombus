@@ -2,7 +2,6 @@ __all__ = ["transform_density_tree", "optimize_density_function", "Conditions"]
 
 from typing import Any, Iterable, Callable
 import dataclasses
-import sys
 
 from rhombus.core.models import DatapackNode, DensityFunction, Reference, constant, walk
 from rhombus.core.deferred import Deferred
@@ -19,12 +18,6 @@ from rhombus.library.vanilla import types as vt
 from rhombus.std.builtin.density import Density
 
 # TODO: Add controll of when to partition in newer versions and how to wrap
-
-# Datapack density functions can have exceptionally deep ASTs.
-# We bump the recursion limit to prevent crashes during tree traversals and recursive hashing.
-if sys.getrecursionlimit() < 10000:
-    sys.setrecursionlimit(10000)
-
 
 def _compute_subtree_stats(root: DensityFunction) -> dict[int, tuple[int, bool]]:
     """Computes `(node_count, contains_expensive_node)` bottom-up in O(N) per unique node."""

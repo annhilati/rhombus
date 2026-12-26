@@ -16,7 +16,7 @@ import sys
 
 import beet
 
-from rhombus.core.utils import BeetFile, get_Minecraft_datapack_version
+from rhombus.core.utils import BeetFile, _lookup_datapack_version, get_Minecraft_datapack_version
 
 if TYPE_CHECKING:
     from rhombus.core.models.density_function import DensityFunction
@@ -34,16 +34,16 @@ type NamespacedVersion = tuple[str, VersionTuple]
 "Tuple of an identifier and a VersionTuple representing the version of a specific environment."
 
 def parse_version_specifier(spec: DatapackVersion | VersionString | VersionTuple, is_game_version: bool = False) -> VersionTuple:
-    
+    """Accept local game IDs alongside numeric thresholds without fetching metadata."""
+    if is_game_version and isinstance(spec, (float, str, tuple)):
+        game_id = ".".join(map(str, spec)) if isinstance(spec, tuple) else str(spec)
+        if (version := _lookup_datapack_version(game_id)) is not None:
+            return parse_version_specifier(version)
+
     def parse_VersionString(spec: VersionString) -> VersionTuple:
         return tuple(int(p) for p in spec.split("."))
     
     if isinstance(spec, (int, float)):
-        if is_game_version and isinstance(spec, float):
-            try:
-                return parse_version_specifier(get_Minecraft_datapack_version(str(spec)))
-            except ValueError:
-                pass
         parts = parse_VersionString(str(float(spec)))
         if isinstance(spec, float) and len(parts) >= 2 and parts[0] == 1 and parts[1] < 10:
             parts = (parts[0], parts[1] * 10, *parts[2:])
@@ -52,11 +52,6 @@ def parse_version_specifier(spec: DatapackVersion | VersionString | VersionTuple
         return parts
     
     elif isinstance(spec, str):
-        if is_game_version:
-            try:
-                return parse_version_specifier(get_Minecraft_datapack_version(spec))
-            except ValueError:
-                pass
         parts = parse_VersionString(spec)
         if len(parts) == 1:
             parts = (*parts, 0)
@@ -65,11 +60,6 @@ def parse_version_specifier(spec: DatapackVersion | VersionString | VersionTuple
     elif isinstance(spec, tuple):
         if not all(isinstance(part, int) for part in spec):
             raise ValueError(f"Some parts of {spec} are not of type int or float")
-        if is_game_version:
-            try:
-                return parse_version_specifier(get_Minecraft_datapack_version(".".join(str(p) for p in spec)))
-            except ValueError:
-                pass
         if len(spec) == 1:
             return (*spec, 0)
         return spec
