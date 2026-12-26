@@ -27,5 +27,7 @@ def test_readme_example(monkeypatch):
     exec(plugin, namespace)
     pack = beet.DataPack()
     namespace["beet_default"](SimpleNamespace(data=pack))
-    assert pack[WorldgenDensityFunction]["demo:terrain"].data == files["demo:terrain"].data
+    assert (
+        pack[WorldgenDensityFunction]["demo:terrain"].data == files["demo:terrain"].data
+    )
     assert pack[WorldgenNoise]["demo:erosion"].data == files["demo:erosion"].data
