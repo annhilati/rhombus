@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from rhombus.core.models import SimpleDensityFunction
+from rhombus.core.data import SimpleDensityFunction
 
 
 class floating_islands(SimpleDensityFunction):

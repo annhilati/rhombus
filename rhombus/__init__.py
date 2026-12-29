@@ -49,7 +49,7 @@ _warnings.showwarning = _warn
 
 from rhombus._beet import beet_default
 
-from rhombus.core.syntax import (
+from rhombus.core.syntax.syntax import (
     install_syntax_hook as _install_syntax_hook,
     rewrite_main_if_needed as _rewrite_main_if_needed,
     warn_if_unrewritten_beet_plugin as _warn_if_unrewritten_beet_plugin,

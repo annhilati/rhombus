@@ -4,7 +4,7 @@ from typing import Any, Callable
 import dataclasses
 import enum
 
-from rhombus.core.models.density_function import DensityFunction
+from rhombus.core.data.density_function import DensityFunction
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std import caching
 from rhombus.library.vanilla import types as vt
@@ -259,7 +259,7 @@ class ConditionSelector:
         raise NotImplementedError
 
     def _coerce_input_and_value(self, value: Any) -> tuple["DensityFunction", float]:
-        from rhombus.core.models.density_function import DensityFunction
+        from rhombus.core.data.density_function import DensityFunction
         from rhombus.std.builtin.density import Density
         if isinstance(value, (DensityFunction, Density)):
             from rhombus.std.math.general import sub

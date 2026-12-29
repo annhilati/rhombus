@@ -1,6 +1,6 @@
 from typing import Literal
 
-from rhombus.core.models import (
+from rhombus.core.data import (
     CodecStruct,
     DensityFunction,
     field

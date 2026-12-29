@@ -80,8 +80,6 @@ def constant(value: float) -> Density:
 
 
 # ======// Arithmetic //==========================================================================//
-# NOTE: The selection of functions here may not seem optimal, but some functions yield the
-#       implementations for the operators of the Density class, which I figured are in good hands here.
 
 
 @macro
@@ -387,6 +385,7 @@ def smin(
 # ======// Rounding //============================================================================//
 
 
+# TODO: Add a multiple parameter
 @macro
 def round(df: AnyDensity, decimals: int = 0) -> Density:
     """Rounds the input to the nearest integer or a given decimal place."""

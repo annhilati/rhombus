@@ -8,7 +8,7 @@ import beet
 import beet.contrib.worldgen as beet_worldgen
 
 from rhombus.core.deferred import Deferred
-from rhombus.core.models import DensityFunction, constant, Reference
+from rhombus.core.data import DensityFunction, constant, Reference
 from rhombus.core.utils import JSONDict
 from rhombus.std.builtin.rhombus_object import RhombusObject
 from rhombus import runtime

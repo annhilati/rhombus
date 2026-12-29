@@ -1,4 +1,4 @@
-from rhombus.core.models import DatapackResource
+from rhombus.core.data import DatapackResource
 import beet
 
 

@@ -13,10 +13,7 @@ import warnings
 
 from beet.contrib.worldgen import WorldgenDensityFunction
 
-from rhombus.core.node import (
-    DatapackNode,
-    field,
-)
+from rhombus.core.data.node import DatapackNode, field
 from rhombus.core.utils import JSONDict, JSONValue, BeetFile
 from rhombus import runtime
 

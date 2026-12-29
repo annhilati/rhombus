@@ -1,6 +1,6 @@
 from typing import ClassVar, Literal
 
-from rhombus.core.models import (
+from rhombus.core.data import (
     DensityFunction,
     MappedDensityFunction,
     SimpleDensityFunction,

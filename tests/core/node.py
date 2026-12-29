@@ -3,7 +3,7 @@ import pytest
 import dataclasses
 import warnings
 
-from rhombus.core.models import DatapackNode, field
+from rhombus.core.data import DatapackNode, field
 from rhombus import rho
 
 

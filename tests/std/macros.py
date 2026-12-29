@@ -1,6 +1,6 @@
 import pytest
 from rhombus import Density, rho
-from rhombus.core.models import constant
+from rhombus.core.data import constant
 from rhombus.std.builtin.macros import macro, implementation
 
 

@@ -10,7 +10,7 @@ For informationen on how abstraction works in Rhombus and how to implement class
 to support features from mods, see the [Rhombus Documentation](https://annhilati.github.io/rhombus/abstraction/).
 """
 
-from rhombus.core.models import *
+from rhombus.core.data import *
 from rhombus.core.utils import *
 from rhombus.core.environment import *
 from rhombus.core.deferred import *

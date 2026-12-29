@@ -2,7 +2,7 @@ __all__ = ["CodecStruct"]
 
 from typing import ClassVar
 
-from rhombus.core.node import DatapackNode
+from rhombus.core.data.node import DatapackNode
 
 
 class CodecStruct(DatapackNode):

@@ -56,15 +56,15 @@ class FieldMeta:
         return True
 
 
-def field[Node, Value](
-    default: Value=...,
+def field[Node: DatapackNode, Type](
+    default: Type=...,
     *,
     added_with: DatapackVersion | VersionString | VersionTuple = ...,
     removed_with: DatapackVersion | VersionString | VersionTuple = ...,
     legacy_keys: dict[DatapackVersion | VersionString | VersionTuple, str] = {},
     legacy_types: dict[DatapackVersion | VersionString | VersionTuple, Annotation] = {},
-    legacy_values: dict[DatapackVersion | VersionString | VersionTuple, Value] = {},
-    validate: Callable[[Value], bool] | Callable[[Value, Node], bool] | None = None,
+    legacy_values: dict[DatapackVersion | VersionString | VersionTuple, Type] = {},
+    validate: Callable[[Type], bool] | Callable[[Type, Node], bool] | None = None,
     **dataclass_field_kwargs
 ) -> dataclasses.Field:
     """Declares a field of a `DatapackNode`.
@@ -154,7 +154,7 @@ class NodeDataclassTransformer(type):
         def _freeze_field_value(value: Any) -> Any:
             # Unwrap wrapper objects if they are passed in!
             if hasattr(value, "AST"):
-                from rhombus.core.node import DatapackNode
+                from rhombus.core.data.node import DatapackNode
                 if isinstance(value.AST, DatapackNode):
                     value = value.AST
 
@@ -182,7 +182,7 @@ class NodeDataclassTransformer(type):
                     
                     # Automatically deserialize inline-declared DensityFunctions
                     if isinstance(val, (int, float, str)) and "DensityFunction" in str(field.type):
-                        from rhombus.core.models.density_function import DensityFunction
+                        from rhombus.core.data.density_function import DensityFunction
                         val = DensityFunction.deserialize_inline(val)
                     
                     if "rhombus_meta" in field.metadata:

@@ -19,7 +19,7 @@ from rhombus.core.environment import (
     get_module_extension_namespace,
     parse_version_specifier,
 )
-from rhombus.core.models import DatapackNode
+from rhombus.core.data import DatapackNode
 from rhombus.core.utils import make_hashable
 
 

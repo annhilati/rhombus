@@ -302,7 +302,7 @@ def test_break_and_continue_in_if():
 
 
 def test_nonlocal_and_global_guard():
-    from rhombus.core.syntax import compile_module_source
+    from rhombus.core.syntax.syntax import compile_module_source
 
     bad_nonlocal = """
 from rhombus import Density
@@ -331,7 +331,7 @@ def test_bytecode_cache_for_rewritten_module(tmp_path, monkeypatch):
     import importlib
     import os
     import sys
-    from rhombus.core import syntax as syntax_mod
+    from rhombus.core.syntax import syntax as syntax_mod
 
     mod_file = tmp_path / "cached_terrain.py"
     mod_file.write_text(

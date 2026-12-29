@@ -1,6 +1,6 @@
 from typing import Callable, Any
 
-from rhombus.core.syntax import register_syntax_helpers, transform_ast
+from rhombus.core.syntax.syntax import register_syntax_helpers, transform_ast
 
 # TODO: Check whether we can implement a common abstraction for this kind of stuff
 

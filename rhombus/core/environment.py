@@ -19,7 +19,7 @@ import beet
 from rhombus.core.utils import BeetFile, get_Minecraft_datapack_version
 
 if TYPE_CHECKING:
-    from rhombus.core.models.density_function import DensityFunction
+    from rhombus.core.data.density_function import DensityFunction
 
 
 # ======// Versioning //==========================================================================//

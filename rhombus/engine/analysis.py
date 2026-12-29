@@ -7,8 +7,8 @@ __all__ = [
 from typing import Any
 import dataclasses
 
-from rhombus.core.node import DatapackNode, walk
-from rhombus.core.models import DensityFunction, Reference, DatapackResource, CodecStruct
+from rhombus.core.data.node import DatapackNode, walk
+from rhombus.core.data import DensityFunction, Reference, DatapackResource, CodecStruct
 from rhombus.engine.utils import TRUE_CACHES, IDENTIFIER_PREAMBLE
 
 

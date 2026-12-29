@@ -27,7 +27,7 @@ import asyncio
 import beet
 import beet.contrib.worldgen as beet_worldgen
 
-from rhombus.core.models import DatapackNode
+from rhombus.core.data import DatapackNode
 from rhombus.core.utils import BeetFile
 from rhombus.std.builtin import RhombusObject, Density
 

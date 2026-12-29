@@ -4,7 +4,7 @@ from typing import Any, Iterable, Callable
 import dataclasses
 import sys
 
-from rhombus.core.models import DatapackNode, DensityFunction, Reference, constant, walk
+from rhombus.core.data import DatapackNode, DensityFunction, Reference, constant, walk
 from rhombus.core.deferred import Deferred
 from rhombus.engine.analysis import count_node_values
 from rhombus.engine.utils import (

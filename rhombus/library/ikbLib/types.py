@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from rhombus.core.models.density_function import DensityFunction, field
+from rhombus.core.data.density_function import DensityFunction, field
 
 
 class voronoi(DensityFunction):

@@ -2,7 +2,7 @@ from rhombus.library.vanilla import types
 from rhombus.library.vanilla import legacy_types
 
 from rhombus.core.environment import ModExtension as _ModExtension
-from rhombus.core.models.density_function import DensityFunction as _DensityFunction
+from rhombus.core.data.density_function import DensityFunction as _DensityFunction
 
 __extension__ = _ModExtension(
     namespace="datapack",

@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from rhombus.core.models.density_function import MappedDensityFunction, DensityFunction
+from rhombus.core.data.density_function import MappedDensityFunction, DensityFunction
 from rhombus.library.vanilla.types import NoiseDefinition
 
 

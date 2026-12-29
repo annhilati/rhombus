@@ -4,7 +4,7 @@ from typing import ClassVar, Self, Any
 import dataclasses
 import copy
 
-from rhombus.core.node import DatapackNode
+from rhombus.core.data.node import DatapackNode
 from rhombus.core.utils import BeetFile, annotated_fields
 from rhombus import runtime
 

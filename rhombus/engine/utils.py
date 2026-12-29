@@ -4,7 +4,7 @@ from typing import Callable, Collection
 import dataclasses
 import hashlib
 
-from rhombus.core.models import DensityFunction, Reference
+from rhombus.core.data import DensityFunction, Reference
 from rhombus.core.utils import JSONDict, JSON_hash
 from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus import runtime

@@ -5,7 +5,7 @@ from typing import ClassVar, Literal, Optional
 
 from beet.contrib.worldgen import WorldgenNoise
 
-from rhombus.core.models import (
+from rhombus.core.data import (
     DensityFunction,
     SimpleDensityFunction,
     MappedDensityFunction,

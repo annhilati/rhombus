@@ -7,7 +7,7 @@ import functools
 
 import beet
 
-from rhombus.core.models import DatapackNode, DatapackResource
+from rhombus.core.data import DatapackNode, DatapackResource
 from rhombus.core.utils import JSONDict, BeetFile, annotated_fields, fields, make_hashable
 from rhombus import runtime
 

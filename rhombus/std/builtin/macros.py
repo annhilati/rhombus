@@ -22,6 +22,7 @@ from rhombus.core.environment import DatapackVersion, VersionString, VersionTupl
 from rhombus.core.utils import Annotation, Decorator
 from rhombus.std.builtin.density import Density, AnyDensity
 
+# TODO: Do macros still rewrite? They don't need to
 
 def _create_argument_processor[**P, R](
     func: Callable[P, R],
@@ -157,6 +158,7 @@ def _coerce_node(res: Density | AnyDensity):
     return res.AST
 
 
+# TODO: Add a parameter for adding implementations manually
 @overload
 def macro[**P](
     func: Callable[P, Any],
@@ -180,8 +182,6 @@ def macro(
       to the `Density` type.
     - Allows defining functions decorated with the `@implementation` decorator inside
       the function to provide lazily chosen version-dependent implementations.
-    - Allows using Python's `if / elif / else` syntax as well as special macros with
-      `with`-statements inside the function.
     
     All macros are pricipially lazy and will not be executed until the build process is issued.
     Thus `~.build()` can be called on `Density` objects within macros without any
@@ -191,7 +191,7 @@ def macro(
     ```
     @macro
     def floor(df: AnyDensity, decimals: int = 0) -> Density:
-        do_something() # everything before implementation declarations will be executed too
+        do_something() # everything before implementation declarations will be run too
         
         @implementation(until=111)
         def floor():

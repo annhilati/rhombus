@@ -9,7 +9,7 @@ from .functions import *
 from . import types
 
 from rhombus.core.environment import ModExtension as _ModExtension
-from rhombus.core.models.density_function import DensityFunction as _DensityFunction
+from rhombus.core.data.density_function import DensityFunction as _DensityFunction
 
 __extension__ = _ModExtension(
     namespace="ensity",
