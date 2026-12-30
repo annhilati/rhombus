@@ -85,7 +85,7 @@ class Density(RhombusObject):
     # ======// Factories //======================================================================//
 
     def named(self, identifier: str, /) -> Self:
-        """Specifies a resource identifier with which the density function will be compiled."""
+        """Specifies the resource identifier with which the density function will be compiled."""
         if not isinstance(identifier, str):
             raise TypeError("identifier has to be of string type")
         identifier = "minecraft:" + identifier if ":" not in identifier else identifier
@@ -133,6 +133,21 @@ class Density(RhombusObject):
             return Reference(engine.generate_identifier(df_build.serialize_toplevel()), definition=df_build)
 
         return Density(Deferred.fabricate(build_partitioned, repr=lambda n: value.__repr__()))
+    
+    
+    # Experimental
+    # @property
+    # def partitioned(self) -> Density:
+    #     """Creates a new `Density` object which value will be compiled to a separate file.
+    #     This is mainly used to enable caching in older versions.
+    #     """
+    #     def build_partitioned() -> Reference:
+    #         from rhombus import engine
+    #         df_build = self.build()
+    #         df_build = engine.unwrap_nested_references(df_build)
+    #         return Reference(engine.generate_identifier(df_build.serialize_toplevel()), definition=df_build)
+
+    #     return Density(Deferred.fabricate(build_partitioned, repr=lambda n: self.__repr__()))
 
 
     @classmethod

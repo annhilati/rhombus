@@ -62,8 +62,8 @@ class DensityVector:
                 f"{type(self).__name__} requires {self._fixed_dims} dimensions, got {len(self.values)}"
             )
 
-    def named(self, identifier: str):
-        return DensityVector(d.named(identifier + "_" + str(i)) for i, d in enumerate(self.values))
+    def named(self, identifier: str) -> Self:
+        return type(self)(d.named(identifier + "_" + str(i)) for i, d in enumerate(self.values))
 
     @property
     def dims(self) -> int:

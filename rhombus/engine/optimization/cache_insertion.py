@@ -1,12 +1,16 @@
-__all__ = ["transform_density_tree", "optimize_density_function", "Conditions"]
+__all__ = [
+    "CacheNodeContext",
+    "CacheCondition",
+    "insert_caches",
+    "Conditions",
+]
 
 from typing import Any, Iterable, Callable
 import dataclasses
 import sys
 
-from rhombus.core.data import DatapackNode, DensityFunction, Reference, constant, walk
+from rhombus.core.data import DatapackNode, DensityFunction, Reference, constant
 from rhombus.core.deferred import Deferred
-from rhombus.engine.analysis import count_node_values
 from rhombus.engine.utils import (
     TRUE_CACHES,
     CACHE_LIKES,
@@ -18,12 +22,23 @@ from rhombus.engine.utils import (
 from rhombus.library.vanilla import types as vt
 from rhombus.std.builtin.density import Density
 
-# TODO: Add controll of when to partition in newer versions and how to wrap
 
 # Datapack density functions can have exceptionally deep ASTs.
 # We bump the recursion limit to prevent crashes during tree traversals and recursive hashing.
 if sys.getrecursionlimit() < 10000:
     sys.setrecursionlimit(10000)
+
+
+@dataclasses.dataclass(frozen=True)
+class CacheNodeContext:
+    """Precomputed per-node context passed to caching conditions."""
+
+    effective_occurrences: int
+    subtree_size: int
+    has_expensive_node: bool
+
+
+type CacheCondition = Callable[[DensityFunction, CacheNodeContext], bool]
 
 
 def _compute_subtree_stats(root: DensityFunction) -> dict[int, tuple[int, bool]]:
@@ -81,93 +96,6 @@ def _compute_subtree_stats(root: DensityFunction) -> dict[int, tuple[int, bool]]
     return stats
 
 
-def transform_density_tree(
-    root: DensityFunction,
-    *conditions: Callable[[DensityFunction, dict[DatapackNode, int]], bool],
-    transformer: Callable[[DensityFunction], DensityFunction],
-) -> tuple[DensityFunction, dict[DensityFunction, int]]:
-    """Generic conditional AST transformer with memoization and cache-scope tracking."""
-    occurrences = count_node_values(root)
-    replacement_info: dict[DensityFunction, int] = {}
-    memo: dict[tuple[int, frozenset], Any] = {}
-
-    def visit_and_replace_if_needed(
-        value: DensityFunction | Any,
-        nodes_being_cached: frozenset[DensityFunction] = frozenset(),
-    ) -> DensityFunction | Any:
-        memo_key = (id(value), nodes_being_cached)
-        if memo_key in memo:
-            return memo[memo_key]
-
-        if isinstance(value, DensityFunction):
-            cacher_types = tuple(TRUE_CACHES)
-            is_inline_cacher = isinstance(value, cacher_types)
-            is_already_cached_ref = isinstance(value, Reference) and isinstance(
-                value.definition, cacher_types
-            )
-
-            new_nodes_being_cached = nodes_being_cached
-            should_cache = (
-                not is_inline_cacher
-                and not is_already_cached_ref
-                and value not in nodes_being_cached
-                and all(cond(value, occurrences) for cond in conditions)
-            )
-
-            if should_cache:
-                new_nodes_being_cached = nodes_being_cached | frozenset([value])
-            elif is_inline_cacher and hasattr(value, "input"):
-                new_nodes_being_cached = nodes_being_cached | frozenset([value.input])
-            elif is_already_cached_ref and hasattr(value.definition, "input"):
-                new_nodes_being_cached = nodes_being_cached | frozenset([value.definition.input])
-
-            # Recursively transform children
-            current_fields = value.fields
-            new_fields = {
-                field_name: visit_and_replace_if_needed(field_value, new_nodes_being_cached)
-                for field_name, field_value in current_fields.items()
-            }
-            if any(new_fields[fn] is not fv for fn, fv in current_fields.items()):
-                transformed_value = dataclasses.replace(value, **new_fields)
-            else:
-                transformed_value = value
-
-            if should_cache:
-                replacement_info[value] = replacement_info.get(value, 0) + 1
-                res = transformer(transformed_value)
-            else:
-                res = transformed_value
-
-            memo[memo_key] = res
-            return res
-
-        # If the value is a standard Python collection, we simply traverse the elements recursively.
-        elif isinstance(value, dict):
-            res = {
-                visit_and_replace_if_needed(
-                    k, nodes_being_cached
-                ): visit_and_replace_if_needed(v, nodes_being_cached)
-                for k, v in value.items()
-            }
-            memo[memo_key] = res
-            return res
-
-        elif isinstance(value, (list, tuple, set, frozenset)):
-            res = type(value)(
-                [
-                    visit_and_replace_if_needed(item, nodes_being_cached)
-                    for item in value
-                ]
-            )
-            memo[memo_key] = res
-            return res
-
-        memo[memo_key] = value
-        return value
-
-    return visit_and_replace_if_needed(root), replacement_info
-
-
 def _count_cacheable_occurrences(root: DatapackNode) -> dict[DatapackNode, int]:
     """Counts node occurrences outside cache-bypassing subtrees (configured via `DONT_CACHE_INSIDE`)."""
     counts: dict[DatapackNode, int] = {}
@@ -177,7 +105,11 @@ def _count_cacheable_occurrences(root: DatapackNode) -> dict[DatapackNode, int]:
             counts[value] = counts.get(value, 0) + 1
             # Skip fields whose evaluation context bypasses caches so unreachable uses don't inflate counts
             no_cache_lookup = DONT_CACHE_INSIDE.get(type(value))
-            blocked_fields = no_cache_lookup(value) if no_cache_lookup is not None and isinstance(value, DensityFunction) else ()
+            blocked_fields = (
+                no_cache_lookup(value)
+                if no_cache_lookup is not None and isinstance(value, DensityFunction)
+                else ()
+            )
             for field_name, field_value in value.fields.items():
                 if field_name not in blocked_fields:
                     collect(field_value)
@@ -193,13 +125,13 @@ def _count_cacheable_occurrences(root: DatapackNode) -> dict[DatapackNode, int]:
     return counts
 
 
-def optimize_density_function(
+def insert_caches(
     root: DensityFunction,
-    *,
-    min_size: int = 12,
-    min_occurrences: int = 2,
+    *conditions: CacheCondition,
+    wrapper: Callable[[DensityFunction], DensityFunction] = vt.cache,
+    unwrap: bool = True,
 ) -> tuple[DensityFunction, dict[DensityFunction, int]]:
-    """Optimizes a `DensityFunction` AST by automatically caching recurring expensive or large subtrees."""
+    """Inserts cache wrappers around nodes matching all `conditions`, tracking deduplication and cache scopes."""
     occurrences = _count_cacheable_occurrences(root)
     subtree_stats = _compute_subtree_stats(root)
     replacement_info: dict[DensityFunction, int] = {}
@@ -218,12 +150,16 @@ def optimize_density_function(
             return False
         if isinstance(node, (Reference, constant)) or isinstance(node, cacher_types + cache_like_types):
             return False
+
         # Subtract evaluations already deduplicated by ancestor caches along the current branch
         effective_occ = occurrences.get(node, 0) - saved_evals
-        if effective_occ < min_occurrences:
-            return False
         size, has_expensive = subtree_stats.get(id(node), (1, False))
-        return has_expensive or size >= min_size
+        ctx = CacheNodeContext(
+            effective_occurrences=effective_occ,
+            subtree_size=size,
+            has_expensive_node=has_expensive,
+        )
+        return all(cond(node, ctx) for cond in conditions)
 
     def visit(
         value: Any,
@@ -260,19 +196,24 @@ def optimize_density_function(
                 for fn, fv in current_fields.items()
             }
             if any(new_fields[fn] is not fv for fn, fv in current_fields.items()):
-                optimized = dataclasses.replace(value, **new_fields)
+                transformed = dataclasses.replace(value, **new_fields)
             else:
-                optimized = value
+                transformed = value
 
             if should_cache:
                 replacement_info[value] = replacement_info.get(value, 0) + 1
-                wrapped = unwrap_nested_references(vt.cache(optimized))
-                res = Reference(
-                    generate_identifier(wrapped.serialize_toplevel()),
-                    definition=wrapped,
-                )
+                wrapped = wrapper(transformed)
+                if unwrap:
+                    wrapped = unwrap_nested_references(wrapped)
+                if isinstance(wrapped, Reference):
+                    res = wrapped
+                else:
+                    res = Reference(
+                        generate_identifier(wrapped.serialize_toplevel()),
+                        definition=wrapped,
+                    )
             else:
-                res = optimized
+                res = transformed
 
             memo[memo_key] = res
             return res
@@ -299,22 +240,21 @@ def optimize_density_function(
 
 
 class Conditions:
+    """Composable O(1) predicates evaluated against `(node, CacheNodeContext)`."""
 
     @staticmethod
     def is_one_of(
         target_nodes: Iterable[Density | DatapackNode | Deferred[DensityFunction]],
-    ) -> Callable[[DensityFunction, dict[DatapackNode, int]], bool]:
+    ) -> CacheCondition:
         """Applies if the node is one of the specified target nodes."""
         targets = []
         for n in target_nodes:
-            if isinstance(n, Density):
-                targets.append(n.build())
-            elif isinstance(n, Deferred):
+            if isinstance(n, (Density, Deferred)):
                 targets.append(n.build())
             else:
                 targets.append(n)
 
-        def condition(node: DensityFunction, occurrences: dict[DatapackNode, int]) -> bool:
+        def condition(node: DensityFunction, ctx: CacheNodeContext) -> bool:
             for target in targets:
                 if isinstance(target, type) and isinstance(node, target):
                     return True
@@ -325,23 +265,43 @@ class Conditions:
         return condition
 
     @staticmethod
-    def occurrences_satisfy(validator: Callable[[int], bool]) -> Callable[[DensityFunction, dict[DatapackNode, int]], bool]:
-        """Applies if the node occurs at least a specified number of times."""
-        def condition(node: DensityFunction, occurrences: dict[DatapackNode, int]) -> bool:
-            return validator(occurrences.get(node, 0))
+    def occurrences_satisfy(validator: Callable[[int], bool]) -> CacheCondition:
+        """Applies if the node's effective occurrence count satisfies `validator`."""
+        def condition(node: DensityFunction, ctx: CacheNodeContext) -> bool:
+            return validator(ctx.effective_occurrences)
         return condition
 
     @staticmethod
-    def size_satisfies(validator: Callable[[int], bool]) -> Callable[[DensityFunction, dict[DatapackNode, int]], bool]:
-        """Applies if the node has at least a specified number of toplevel nodes."""
-        def condition(node: DensityFunction, occurrences: dict[DatapackNode, int]) -> bool:
-            count = sum(1 for sub in walk(node) if isinstance(sub, DensityFunction) and not isinstance(sub, Reference))
-            return validator(count)
+    def size_satisfies(validator: Callable[[int], bool]) -> CacheCondition:
+        """Applies if the node's subtree size satisfies `validator`."""
+        def condition(node: DensityFunction, ctx: CacheNodeContext) -> bool:
+            return validator(ctx.subtree_size)
         return condition
 
     @staticmethod
-    def is_of_type(*types: type[DatapackNode]) -> Callable[[DensityFunction, dict[DatapackNode, int]], bool]:
-        """Applies if the node is of one of specified types."""
-        def condition(node: DensityFunction, occurrences: dict[DatapackNode, int]) -> bool:
+    def is_expensive() -> CacheCondition:
+        """Applies if the node or its subtree contains an expensive node."""
+        def condition(node: DensityFunction, ctx: CacheNodeContext) -> bool:
+            return ctx.has_expensive_node
+        return condition
+
+    @staticmethod
+    def is_of_type(*types: type[DatapackNode]) -> CacheCondition:
+        """Applies if the node is an instance of one of the specified types."""
+        def condition(node: DensityFunction, ctx: CacheNodeContext) -> bool:
             return isinstance(node, types)
+        return condition
+
+    @staticmethod
+    def all_of(*conditions: CacheCondition) -> CacheCondition:
+        """Applies if all given conditions match."""
+        def condition(node: DensityFunction, ctx: CacheNodeContext) -> bool:
+            return all(cond(node, ctx) for cond in conditions)
+        return condition
+
+    @staticmethod
+    def any_of(*conditions: CacheCondition) -> CacheCondition:
+        """Applies if at least one of the given conditions matches."""
+        def condition(node: DensityFunction, ctx: CacheNodeContext) -> bool:
+            return any(cond(node, ctx) for cond in conditions)
         return condition

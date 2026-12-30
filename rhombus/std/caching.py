@@ -183,13 +183,12 @@ def upscale(
         ))
 
 
-# TODO: In the face of constant folding and DCE this name might be misleading. e.g. 'auto_cache', 'memoize' or 'deduplicate'
+# TODO: Add parameters from engine.optimize_density_function or move function
 @macro
 def optimize(
     df: AnyDensity,
     *,
     min_size: int = 12,
-    min_occurrences: int = 2,
 ) -> Density:
     """Optimizes a `Density` by automatically caching recurring expensive or large subtrees.
 
@@ -200,13 +199,12 @@ def optimize(
     return Density(
         engine.optimize_density_function(
             df.build(),
-            min_size=min_size,
-            min_occurrences=min_occurrences,
-        )[0]
+            cache_eligible_size=min_size,
+        )
     )
 
 
-# TODO: Check whether cache_where respects expensive nodes. Generally, it should share the architecture of caching.optimize()
+# TODO: Make this for caching specific subfunctions exclusively?
 @macro
 def cache_where(
     df: AnyDensity,
@@ -215,6 +213,7 @@ def cache_where(
     target_types: Iterable[type[DensityFunction]] = (),
     min_size: int = 12,
     min_occurrences: int = 2,
+    include_expensive: bool = True,
     caching_function: Callable[[DensityFunction], Any] = vt.cache,
 ) -> Density:
     """Wraps matching nodes of a `Density` in a custom caching function.
@@ -224,29 +223,35 @@ def cache_where(
         target_types (Iterable[type[DensityFunction]]): If specified, only nodes of one of these types will be wrapped.
         min_size (int): Minimum number of subnodes a node needs to have for the wrapper to be applied.
         min_occurrences (int): Minimum number of occurrences a node needs to have in the density tree for the wrapper to be applied.
+        include_expensive (bool): Whether subtrees containing expensive nodes (e.g. noise) are cached regardless of `min_size`.
         caching_function (Callable[[DensityFunction], Any]): Wrapper that is applied around matching nodes.
     """
-    conditions = [
+    size_cond = (
+        engine.Conditions.any_of(
+            engine.Conditions.is_expensive(),
+            engine.Conditions.size_satisfies(lambda n: n >= min_size),
+        )
+        if include_expensive
+        else engine.Conditions.size_satisfies(lambda n: n >= min_size)
+    )
+    conditions: list[engine.CacheCondition] = [
         engine.Conditions.occurrences_satisfy(lambda n: n >= min_occurrences),
-        engine.Conditions.size_satisfies(lambda n: n >= min_size),
+        size_cond,
     ]
 
-    if (targets_list := [n.AST for n in targets if isinstance(n, Density)]):
+    if (targets_list := [n.AST if isinstance(n, Density) else Density(n).AST for n in targets]):
         conditions.append(engine.Conditions.is_one_of(targets_list))
 
     if (target_types_list := list(target_types)):
         conditions.append(engine.Conditions.is_of_type(*target_types_list))
 
-    def transformer(node: DensityFunction) -> DensityFunction:
-        return Reference(
-            engine.generate_identifier(node.serialize_toplevel()),
-            definition=Density(caching_function(node)).build(),
-        )
+    def wrapper(node: DensityFunction) -> DensityFunction:
+        return Density(caching_function(node)).build()
 
     return Density(
-        engine.transform_density_tree(
+        engine.insert_caches(
             df.build(),
             *conditions,
-            transformer=transformer,
+            wrapper=wrapper,
         )[0]
     )
