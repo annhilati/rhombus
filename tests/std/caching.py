@@ -1,7 +1,8 @@
 import hashlib
+import warnings
 
-from rhombus import Density, rho, vanilla
-from rhombus.library.vanilla import types as vt
+from rhombus import Density, engine, rho, vanilla
+from rhombus.library.vanilla import legacy_types as lt, types as vt
 from rhombus.std import caching, coords
 
 
@@ -21,12 +22,12 @@ def test_coords_x_v80_reference():
 
 
 def test_cache_where_respects_expensive_nodes_and_deduplicates():
-    """cache_where shares optimize()'s engine: caches expensive small nodes, respects saved_evals & unwrapping."""
+    """cache_where shares insert_caches(): caches expensive small targets and unwraps nested references."""
     n = Density(vt.old_blended_noise(1.0, 1.0, 80.0, 160.0, 8.0))
     expr = n + n
     cached = caching.cache_where(
         expr,
-        target_types=[vt.old_blended_noise],
+        targets=(n,),
         min_size=12,
         min_occurrences=2,
     ).build()
@@ -38,20 +39,15 @@ def test_cache_where_respects_expensive_nodes_and_deduplicates():
     assert isinstance(cached.left.definition.input, vt.old_blended_noise)
 
 
-def test_cache_where_can_disable_expensive_override():
-    """With include_expensive=False, small expensive nodes below min_size are not cached."""
+def test_cache_where_empty_targets_is_noop():
+    """With empty targets, cache_where does not mutate or cache anything inside the input."""
     n = Density(vt.old_blended_noise(1.0, 1.0, 80.0, 160.0, 8.0))
     expr = n + n
-    uncached = caching.cache_where(
-        expr,
-        target_types=[vt.old_blended_noise],
-        min_size=12,
-        min_occurrences=2,
-        include_expensive=False,
-    ).build()
+    res = caching.cache_where(expr).build()
 
-    assert isinstance(uncached, vt.add)
-    assert isinstance(uncached.left, vt.old_blended_noise)
+    assert isinstance(res, vt.add)
+    assert isinstance(res.left, vt.old_blended_noise)
+    assert isinstance(res.right, vt.old_blended_noise)
 
 
 def test_cache_where_respects_dont_cache_inside():
@@ -63,7 +59,7 @@ def test_cache_where_respects_dont_cache_inside():
         warped = Density(vt.domain_warp(input=n.build(), offset_x=n.build(), offset_y=0.0, offset_z=0.0))
         res = caching.cache_where(
             warped,
-            target_types=[vt.old_blended_noise],
+            targets=(n,),
             min_occurrences=2,
         ).build()
 
@@ -71,5 +67,42 @@ def test_cache_where_respects_dont_cache_inside():
         assert isinstance(res, vt.domain_warp)
         assert isinstance(res.input, vt.old_blended_noise)
         assert isinstance(res.offset_x, vt.old_blended_noise)
+    finally:
+        rho.versions = prev_versions
+
+
+def test_insert_caches_supports_type_and_size_conditions():
+    """engine.insert_caches directly handles type-based and size-only conditions."""
+    n = Density(vt.old_blended_noise(1.0, 1.0, 80.0, 160.0, 8.0))
+    expr = (n + n).build()
+    uncached, _ = engine.insert_caches(
+        expr,
+        engine.Conditions.is_of_type(vt.old_blended_noise),
+        engine.Conditions.occurrences_satisfy(lambda c: c >= 2),
+        engine.Conditions.size_satisfies(lambda s: s >= 12),
+    )
+
+    assert isinstance(uncached, vt.add)
+    assert isinstance(uncached.left, vt.old_blended_noise)
+
+
+def test_legacy_caches_fallback_in_modern_versions():
+    """Legacy caches use legacy nodes below 118 and fall back to vt.cache in 118+."""
+    prev_versions = dict(rho.versions)
+    try:
+        expr = Density("in")
+
+        rho.require({vanilla: 80})
+        assert isinstance(caching.cache_2d(expr).build().definition, lt.cache_2d)
+        assert isinstance(caching.flat_cache(expr).build().definition, lt.flat_cache)
+        assert isinstance(caching.cache_all_in_cell(expr).build().definition, lt.cache_all_in_cell)
+
+        rho.require({vanilla: 125.1})
+        assert isinstance(caching.cache_all_in_cell(expr).build(), vt.cache)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            assert isinstance(caching.cache_2d(expr).build(), vt.cache)
+            assert isinstance(caching.flat_cache(expr).build(), vt.cache)
+            assert len(caught) == 2
     finally:
         rho.versions = prev_versions

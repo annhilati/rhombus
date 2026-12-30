@@ -95,9 +95,9 @@ from .previous_code_block import FINAL
 
 def beet_default(ctx: beet.Context):
 
-    FINAL.implement(ctx.data, "minecraft:final_destiny")
+    FINAL.implement(ctx.data, "minecraft:final_density")
 
-    print(FINAL.compile("minecraft:final_destiny"))
+    print(FINAL.compile("minecraft:final_density"))
 ```
 
 <details>
@@ -106,7 +106,7 @@ def beet_default(ctx: beet.Context):
 ```py
 {
     (
-        'minecraft:final_destiny', WorldgenDensityFunction({
+        'minecraft:final_density', WorldgenDensityFunction({
             'type': 'minecraft:sub',
             'left': {
                 'type': 'minecraft:add',

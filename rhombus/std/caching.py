@@ -10,10 +10,10 @@ __all__ = [
     "cache_where",
 ]
 
-from typing import Literal, Callable, Iterable, Any
+from typing import Literal, Callable, Iterable
 import warnings
 
-from rhombus.core.data.density_function import DensityFunction, Reference
+from rhombus.core.data.density_function import DensityFunction
 from rhombus.library.vanilla import types as vt, legacy_types as lt
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
@@ -57,7 +57,7 @@ def cache_2d(df: AnyDensity) -> Density:
     - Extremely lightweight memoization intended for expensive horizontal noise pipelines
       (such as continentalness, erosion, ridges, or coordinate offsets) evaluated across many vertical blocks.
 
-    **INFO:** Only available in datapack versions before 118.
+    **INFO:** In datapack versions 118 and above, falls back to `cache` (identical for 2D functions; does not cache across Y for 3D functions).
 
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#cache_2d)
@@ -65,6 +65,14 @@ def cache_2d(df: AnyDensity) -> Density:
     @implementation(until=118)
     def cache_2d():
         return Density.partitioned(lt.cache_2d(df.build()))
+
+    @implementation
+    def cache_2d():
+        warnings.warn(
+            "In datapack versions 118 and above 'cache_2d' is no longer available. "
+            "Falling back to 'cache' (exact for 2D functions, but does not cache across Y for 3D functions)."
+        )
+        return Density(vt.cache(df.build()))
 
 
 @macro
@@ -83,7 +91,7 @@ def flat_cache(df: AnyDensity) -> Density:
     - Ideal for chunk-wide 2D terrain properties (continents, erosion, biome parameters) that are queried thousands
       of times across the chunk.
 
-    **INFO:** Only available in datapack versions before 118.
+    **INFO:** In datapack versions 118 and above, falls back to `cache` without 4×4 quart quantization or Y = 0 flattening.
 
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#flat_cache)
@@ -91,6 +99,14 @@ def flat_cache(df: AnyDensity) -> Density:
     @implementation(until=118)
     def flat_cache():
         return Density.partitioned(lt.flat_cache(df.build()))
+
+    @implementation
+    def flat_cache():
+        warnings.warn(
+            "In datapack versions 118 and above 'flat_cache' is no longer available. "
+            "Falling back to 'cache' (4x4 quart quantization and Y=0 flattening are not applied)."
+        )
+        return Density(vt.cache(df.build()))
 
 
 @macro
@@ -111,7 +127,7 @@ def cache_all_in_cell(df: AnyDensity) -> Density:
       times per block during different stages within the same cell (such as carving, surface checks, or branching math).
     - The buffer is invalidated and re-evaluated whenever the noise sampler transitions into a new interpolation cell.
 
-    **INFO:** Only available in datapack versions before 118.
+    **INFO:** In datapack versions 118 and above, falls back to `cache` with equivalent per-block semantics.
 
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#cache_all_in_cell)
@@ -119,6 +135,10 @@ def cache_all_in_cell(df: AnyDensity) -> Density:
     @implementation(until=118)
     def cache_all_in_cell():
         return Density.partitioned(lt.cache_all_in_cell(df.build()))
+
+    @implementation
+    def cache_all_in_cell():
+        return Density(vt.cache(df.build()))
 
 
 @macro
@@ -183,75 +203,85 @@ def upscale(
         ))
 
 
-# TODO: Add parameters from engine.optimize_density_function or move function
 @macro
 def optimize(
     df: AnyDensity,
     *,
-    min_size: int = 12,
+    cache_insertion: bool = True,
+    cacher: Callable[[AnyDensity], Density] = cache,
+    cache_eligible_size: int = 12, # perhaps this would be better to hardcode?
+    constant_folding: bool = NotImplemented,
+    algebraic_reassociation: bool = NotImplemented,
+    dead_code_elimination: bool = NotImplemented,
 ) -> Density:
     """Optimizes a `Density` by automatically caching recurring expensive or large subtrees.
 
     Parameters:
-        min_size (int): Minimum number of subnodes a pure arithmetic subtree needs to have to be cached.
-        min_occurrences (int): Minimum number of occurrences in the tree to be cached.
+        cache_insertion (bool): Whether to insert caches to deduplicate redundant calculations.
+        cacher (AnyDensity -> Density): Macro that applies caches.
+        cache_eligible_size (int): Minimum number of subnodes a function part needs to have to be cached.
+        constant_folding (bool): Whether to combine constant values arithmetically in compiletime.
+        algebraic_reassociation (bool): Whether to optimize algebraic relations to facilitate constant folding.
+        dead_code_elimination (bool): Whether to remove branches of conditional functions that will never be run.
     """
-    return Density(
-        engine.optimize_density_function(
-            df.build(),
-            cache_eligible_size=min_size,
-        )
-    )
+    working: DensityFunction = df.build()
+    if algebraic_reassociation is not NotImplemented and algebraic_reassociation:
+        raise NotImplementedError("Algebraic Reassociation is not implemented yet")
+    if constant_folding is not NotImplemented and constant_folding:
+        raise NotImplementedError("Constant folding is not implemented yet")
+    if dead_code_elimination is not NotImplemented and dead_code_elimination:
+        raise NotImplementedError("Dead code elimination is not implemented yet")
+    if cache_insertion:
+        working = engine.insert_caches(
+            working,
+            engine.Conditions.occurrences_satisfy(lambda n: n >= 2),
+            engine.Conditions.any_of(
+                engine.Conditions.is_expensive(),
+                engine.Conditions.size_satisfies(lambda n: n >= cache_eligible_size),
+            ),
+            wrapper=lambda n: cacher(n).build(),
+            unwrap_references=True
+        )[0]
+    return Density(working)
 
 
-# TODO: Make this for caching specific subfunctions exclusively?
 @macro
 def cache_where(
     df: AnyDensity,
-    *,
     targets: Iterable[AnyDensity] = (),
-    target_types: Iterable[type[DensityFunction]] = (),
+    *,
     min_size: int = 12,
     min_occurrences: int = 2,
-    include_expensive: bool = True,
-    caching_function: Callable[[DensityFunction], Any] = vt.cache,
+    cacher: Callable[[AnyDensity], Density] = cache,
 ) -> Density:
-    """Wraps matching nodes of a `Density` in a custom caching function.
+    """Wraps recurring `targets` inside a `Density` with `cacher`.
+
+    For more general predicate-based caching (e.g. by node type), use `rhombus.engine.insert_caches`.
 
     Parameters:
-        targets (Iterable[AnyDensity]): If specified, only nodes identical to one of these will be wrapped.
-        target_types (Iterable[type[DensityFunction]]): If specified, only nodes of one of these types will be wrapped.
-        min_size (int): Minimum number of subnodes a node needs to have for the wrapper to be applied.
-        min_occurrences (int): Minimum number of occurrences a node needs to have in the density tree for the wrapper to be applied.
-        include_expensive (bool): Whether subtrees containing expensive nodes (e.g. noise) are cached regardless of `min_size`.
-        caching_function (Callable[[DensityFunction], Any]): Wrapper that is applied around matching nodes.
+        targets (Iterable[AnyDensity]): Nodes to wrap when they occur at least `min_occurrences` times.
+        min_size (int): Minimum number of subnodes a target needs to have unless it contains an expensive node.
+        min_occurrences (int): Minimum number of occurrences in the density tree for the wrapper to be applied.
+        cacher (AnyDensiy -> Density): Wrapper that is applied around matching nodes.
     """
-    size_cond = (
+    targets_list = [n.AST if isinstance(n, Density) else Density(n).AST for n in targets]
+    if not targets_list:
+        return df
+
+    conditions: list[engine.CacheCondition] = [
+        engine.Conditions.is_one_of(targets_list),
+        engine.Conditions.occurrences_satisfy(lambda n: n >= min_occurrences),
         engine.Conditions.any_of(
             engine.Conditions.is_expensive(),
             engine.Conditions.size_satisfies(lambda n: n >= min_size),
-        )
-        if include_expensive
-        else engine.Conditions.size_satisfies(lambda n: n >= min_size)
-    )
-    conditions: list[engine.CacheCondition] = [
-        engine.Conditions.occurrences_satisfy(lambda n: n >= min_occurrences),
-        size_cond,
+        ),
     ]
-
-    if (targets_list := [n.AST if isinstance(n, Density) else Density(n).AST for n in targets]):
-        conditions.append(engine.Conditions.is_one_of(targets_list))
-
-    if (target_types_list := list(target_types)):
-        conditions.append(engine.Conditions.is_of_type(*target_types_list))
-
-    def wrapper(node: DensityFunction) -> DensityFunction:
-        return Density(caching_function(node)).build()
 
     return Density(
         engine.insert_caches(
             df.build(),
             *conditions,
-            wrapper=wrapper,
+            wrapper=lambda n: cacher(n).build(),
+            unwrap_references=False,
         )[0]
     )

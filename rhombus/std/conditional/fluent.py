@@ -5,6 +5,7 @@ import dataclasses
 import enum
 
 from rhombus.core.data.density_function import DensityFunction
+from rhombus.core.syntax import SymbolicCondition
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std import caching
 from rhombus.library.vanilla import types as vt
@@ -30,18 +31,27 @@ class Relation(str, enum.Enum):
 # ======// Condition //==========================================================================//
 
 
-class Condition:
+class Condition(SymbolicCondition):
     _chain: "Causality" | None = None
-    _truthy_eval_fallback: Callable[[], bool] | None = None # We use this to allow both AST comparison and Condition construction with the Density class
+
+    def __sym_if__(self, true_val: Any, false_val: Any) -> Any:
+        return self.then(true_val).otherwise(false_val)
+
+    def __sym_and__(self, other_fn: Callable[[], Any]) -> Any:
+        return self & other_fn()
+
+    def __sym_or__(self, other_fn: Callable[[], Any]) -> Any:
+        return self | other_fn()
+
+    def __sym_not__(self) -> Any:
+        return ~self
 
     def __bool__(self) -> bool:
-        if (fallback := self._truthy_eval_fallback) is not None:
-            return fallback()
         import sys
-        beet_hint = " (If you are running via Beet, add 'require: [rhombus]' to your beet.yaml.)" if "beet" in sys.modules else ""
         raise TypeError(
-            "A Condition cannot be evaluated as a boolean directly outside of a Density-dependent if-statement context. "
-            f"If you meant to compare Densities, this only works for == and !=.{beet_hint}"
+            "A Condition cannot be evaluated as a Python boolean directly because its value depends on world coordinates at runtime. "
+            "If you meant to compare two Density structures for equality in Python, compare their ASTs explicitly instead (e.g. 'a.AST == b.AST' or 'a.build() == b.build()')."
+            + f" If you are running via Beet, add 'require: [rhombus]' to your beet configuration." if "beet" in sys.modules else ""
         )
 
     def __and__(self, other: Condition) -> Condition:

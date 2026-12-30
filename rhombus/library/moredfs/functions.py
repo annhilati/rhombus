@@ -59,10 +59,11 @@ __all__ = [
 # https://github.com/Klinbee/more-density-functions/wiki
 
 import base64
-from typing import Literal
+from typing import Any, Literal
 
 import PIL.Image
 
+from rhombus.core.syntax import SymbolicContext
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro
 
@@ -413,10 +414,13 @@ def or_else(argument: AnyDensity, fallback: AnyDensity):
     "Returns `argument` unless it's non-finite (NaN/Inf), then returns `fallback`."
     return Density(types.or_else(argument.build(), fallback.build()))
 
-class or_else_fallback_handler:
+class or_else_fallback_handler(SymbolicContext):
     def __init__(self, fallback_value: AnyDensity):
         self.fallback_value = fallback_value
-        
+
+    def __sym_wrap__(self, value: Any) -> Density:
+        return or_else(value, self.fallback_value)
+
     def wrap_density(self, node: AnyDensity) -> Density:
         return or_else(node, self.fallback_value)
 

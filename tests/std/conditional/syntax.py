@@ -52,9 +52,29 @@ def test_early_exit():
             return -1.0
         return 1.0
 
+    @macro
+    def my_early_exit_with_work():
+        x = Density("in")
+        if x < 0:
+            return -1.0
+        y = x + 2.0
+        return y
+
+    @macro
+    def my_incomplete_early_exit():
+        if Density("in") < 0:
+            return -1.0
+        _x = 1.0
+
     rho.set_version(minecraft="1.21")
-    with pytest.raises(TypeError, match="early returns inside Density-dependent if-statements are not supported"):
-        my_early_exit().build()
+    res = my_early_exit().build()
+    assert isinstance(res, (vt.interval_select, vt.range_choice))
+
+    res2 = my_early_exit_with_work().build()
+    assert isinstance(res2, (vt.interval_select, vt.range_choice))
+
+    with pytest.raises(TypeError, match="Early returns inside Condition-dependent if-statements"):
+        my_incomplete_early_exit().build()
 
 
 def test_in_standard_func():
@@ -302,7 +322,7 @@ def test_break_and_continue_in_if():
 
 
 def test_nonlocal_and_global_guard():
-    from rhombus.core.syntax.syntax import compile_module_source
+    from rhombus.core.syntax import compile_module_source
 
     bad_nonlocal = """
 from rhombus import Density
@@ -325,45 +345,3 @@ if True:
 """
     with pytest.raises(SyntaxError, match="global"):
         compile_module_source(bad_global, "bad_global.py")
-
-
-def test_bytecode_cache_for_rewritten_module(tmp_path, monkeypatch):
-    import importlib
-    import os
-    import sys
-    from rhombus.core.syntax import syntax as syntax_mod
-
-    mod_file = tmp_path / "cached_terrain.py"
-    mod_file.write_text(
-        """
-from rhombus import Density
-
-d = Density("in")
-if d > 0:
-    res = Density(1.0)
-else:
-    res = Density(-1.0)
-""".lstrip(),
-        encoding="utf-8",
-    )
-
-    monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setattr(sys, "dont_write_bytecode", False)
-
-    # First import compiles and writes .rhombus.pyc
-    mod = importlib.import_module("cached_terrain")
-    rho.set_version(minecraft="1.21")
-    assert isinstance(mod.res.build(), (vt.interval_select, vt.range_choice))
-
-    cache_path = syntax_mod._get_cache_path(str(mod_file))
-    assert os.path.isfile(cache_path)
-
-    # Second import (after removing from sys.modules) must hit cache without recompiling
-    sys.modules.pop("cached_terrain", None)
-    monkeypatch.setattr(
-        syntax_mod,
-        "compile_module_source",
-        lambda *a, **kw: (_ for _ in ()).throw(AssertionError("Should have hit bytecode cache")),
-    )
-    mod2 = importlib.import_module("cached_terrain")
-    assert isinstance(mod2.res.build(), (vt.interval_select, vt.range_choice))

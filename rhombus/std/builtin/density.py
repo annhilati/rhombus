@@ -364,27 +364,11 @@ class Density(RhombusObject):
 
     def __eq__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
-        cond = when(self).equals(other)
-        
-        def _fallback():
-            if hasattr(other, "AST"):
-                return self.AST == other.AST
-            return False
-            
-        object.__setattr__(cond, "_truthy_eval_fallback", _fallback)
-        return cond
+        return when(self).equals(other)
 
     def __ne__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
-        cond = when(self).unequals(other)
-        
-        def _fallback():
-            if hasattr(other, "AST"):
-                return self.AST != other.AST
-            return True
-            
-        object.__setattr__(cond, "_truthy_eval_fallback", _fallback)
-        return cond
+        return when(self).unequals(other)
 
     def __gt__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
@@ -401,3 +385,7 @@ class Density(RhombusObject):
     def __le__(self, other) -> Condition:
         from rhombus.std.conditional.fluent import when
         return when(self).atmost(other)
+
+    def __sym_is_nan__(self) -> Condition:
+        from rhombus.std.conditional.fluent import when
+        return when(self).is_nan()

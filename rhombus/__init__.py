@@ -25,8 +25,7 @@ rho.require({vanilla: ...})
 from rich import print
 from rich.traceback import install as _install
 from rhombus.core import syntax as _syntax_mod
-from rhombus.std.conditional import ast_parser as _ast_parser_mod
-_install(width=120, show_locals=True, suppress=[_syntax_mod, _ast_parser_mod])
+_install(width=120, show_locals=True, suppress=[_syntax_mod])
 
 
 import sys as _sys
@@ -49,7 +48,7 @@ _warnings.showwarning = _warn
 
 from rhombus._beet import beet_default
 
-from rhombus.core.syntax.syntax import (
+from rhombus.core.syntax import (
     install_syntax_hook as _install_syntax_hook,
     rewrite_main_if_needed as _rewrite_main_if_needed,
     warn_if_unrewritten_beet_plugin as _warn_if_unrewritten_beet_plugin,

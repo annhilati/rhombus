@@ -22,7 +22,6 @@ from rhombus.core.environment import DatapackVersion, VersionString, VersionTupl
 from rhombus.core.utils import Annotation, Decorator
 from rhombus.std.builtin.density import Density, AnyDensity
 
-# TODO: Do macros still rewrite? They don't need to
 
 def _create_argument_processor[**P, R](
     func: Callable[P, R],
@@ -208,8 +207,8 @@ def macro(
         if mod is not None and mod.__dict__.get("__rhombus_rewritten__"):
             f_transformed = f
         else:
-            from rhombus.std.conditional.ast_parser import transform_conditional_ast # avoid circular import
-            f_transformed = transform_conditional_ast(f)
+            from rhombus.core.syntax import transform_ast
+            f_transformed = transform_ast(f)
         process_args, f_resolved, sig = _create_argument_processor(f_transformed)
         
         @functools.wraps(f)

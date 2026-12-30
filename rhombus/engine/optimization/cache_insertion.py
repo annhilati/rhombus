@@ -129,7 +129,7 @@ def insert_caches(
     root: DensityFunction,
     *conditions: CacheCondition,
     wrapper: Callable[[DensityFunction], DensityFunction] = vt.cache,
-    unwrap: bool = True,
+    unwrap_references: bool = True,
 ) -> tuple[DensityFunction, dict[DensityFunction, int]]:
     """Inserts cache wrappers around nodes matching all `conditions`, tracking deduplication and cache scopes."""
     occurrences = _count_cacheable_occurrences(root)
@@ -203,7 +203,7 @@ def insert_caches(
             if should_cache:
                 replacement_info[value] = replacement_info.get(value, 0) + 1
                 wrapped = wrapper(transformed)
-                if unwrap:
+                if unwrap_references:
                     wrapped = unwrap_nested_references(wrapped)
                 if isinstance(wrapped, Reference):
                     res = wrapped
