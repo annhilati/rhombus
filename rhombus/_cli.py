@@ -89,6 +89,11 @@ def preview(
         "-n",
         help="Deactivates file watching.",
     ),
+    allow_origins: list[str] = typer.Option(
+        [],
+        "--allow-origin",
+        help="Allow a specific frontend origin. Repeat to allow multiple origins.",
+    ),
 ):
     """Start the Rhombus preview service."""
 
@@ -101,13 +106,15 @@ def preview(
     except Exception as e:
         raise typer.BadParameter(e)
 
+    registries = tuple(rho.preview_beet_file_extensions)
     preview.serve(
-        *preview.resources_from_datapack(
+        loader=lambda: preview.resources_from_datapack(
             path,
-            additional_registries=rho.preview_beet_file_extensions,
+            additional_registries=registries,
             overlays=overlays,
         ),
         watch_path=path if not no_watch else None,
+        allow_origins=allow_origins,
     )
 
 

@@ -23,6 +23,7 @@ rhombus preview PATH [PARAMS]
 | `--overlay`, `-o`   | string (repeatable) | Key of an overlay in the datapack to override its files with. Use repeatedly to apply multiple overlays. |
 | `--extension`, `-e` | string (repeatable) | Python object path of a [Rhombus addon](../devs/extensions.md) to load. Use repeatedly to load multiple addons. |
 | `--no-watch`, `-n`  | flag                | Deactivates file watching. Preview data will not be updated on file changes.       |
+| `--allow-origin`    | string (repeatable) | Allows a separate frontend origin to read the [preview endpoints](../devs/preview_endpoints.md). By default only the serving origin can read them. |
 
 #### Examples
 Preview the datapack in the current directory:

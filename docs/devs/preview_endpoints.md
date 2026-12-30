@@ -3,121 +3,67 @@ title: Frontend Reference
 icon: lucide/ethernet-port
 ---
 
-<h6>Last updated: 02.07.2026</h6>
+# Preview endpoints
 
-# Preview Endpoints Architecture
+The browser reads two endpoints from the origin serving the preview. The sidebar can select another backend. For local frontend development, set `VITE_PREVIEW_ENDPOINT` to the backend URL when starting Vite and allow the frontend's exact origin on the server.
 
-The Rhombus Preview Frontend is designed to be completely decoupled from the specific backend generating the Minecraft resources. While the Rhombus Python package provides a default ASGI backend, anyone can build a custom backend (e.g., in Node.js, Go, or Rust) to serve data to the frontend, as long as it adheres to the following endpoint contracts.
+```sh
+rhombus preview ./pack --allow-origin http://localhost:5173
+```
 
-All API interactions between the frontend and the backend are initiated by the frontend. The backend must expose a base URL (e.g., `http://127.0.0.1:8000`), and the frontend will append specific endpoint paths to fetch data and receive updates.
+By default the Python server does not allow cross-origin reads. Repeat `--allow-origin` for additional origins. The frontend does not need cross-origin credentials.
 
----
+## GET /data
 
-## 1. Data Snapshot Endpoint
-**`GET /data`**
-
-This is the primary endpoint for retrieving the generated Minecraft resources. The frontend fetches this endpoint whenever it connects or receives an update event.
-
-### Request Details
-- **Method:** `GET`
-- **Headers:** `Accept: application/json`
-- **Query Parameters:** `t` (Timestamp for cache-busting, e.g., `?t=1690000000000`)
-
-### Response Format
-The endpoint must return a `200 OK` status with a JSON object matching this schema:
+Return a single JSON snapshot of the latest completed rebuild. The Python server encodes the response once per revision and uses `Cache-Control: no-store`.
 
 ```json
 {
+  "revision": 42,
+  "last_change": 1798302171.42,
+  "last_error": null,
+  "stale": false,
   "latest_data": [
     {
       "registry": "worldgen/density_function",
-      "id": "namespace:example/id",
-      "content": { ... },
+      "id": "demo:example",
+      "content": "{\"type\":\"minecraft:add\",\"left\":1,\"right\":2}",
       "language": "json"
     }
   ]
 }
 ```
 
-#### Fields:
-- `latest_data` (Array, required): A list of files/resources available for preview.
-  - `registry` (String, required): The namespace folder / registry path (e.g., `worldgen/noise_settings`).
-  - `id` (String, required): The resource location / identifier (e.g., `minecraft:overworld`).
-  - `content` (Any, required): The content of the file. If `language` is `"json"`, this can be a pre-parsed JSON object or a JSON string.
-  - `language` (String, required): The language/format of the content (usually `"json"`).
+- `revision` is a monotonically increasing, JavaScript-safe integer. Advance it once per completed rebuild, including failures. Keep it increasing across restarts so reconnecting clients can detect a new server.
+- `last_change` records the completion time in seconds since the Unix epoch.
+- `latest_data` is an array of files. The pair of registry path and namespaced ID identifies a file. Include its language and content. JSON content can be an encoded string or an already parsed value.
+- On failure, return the previous successful files, set `stale` to `true` and include the reason in `last_error`. If no build has succeeded yet, return an empty array. A successful build clears the error.
 
----
+## GET /events
 
-## 2. Server-Sent Events (SSE) Endpoint
-**`GET /events`**
-
-To avoid constant polling, the frontend connects to an SSE stream to listen for file modifications. When the backend finishes regenerating resources, it should push an event to this stream, instructing the frontend to re-fetch `/data`.
-
-### Request Details
-- **Method:** `GET`
-- **Headers:** Expects a persistent HTTP connection.
-
-### Response Format
-The endpoint must respond with the `text/event-stream` media type and keep the connection alive. 
-
-When the backend data updates, it should emit the following payload to the stream:
+Return `text/event-stream`. Send an event on connection and after publishing each new snapshot. Put the same revision in the SSE `id` and terminate each message with a blank line.
 
 ```text
-data: update\n\n
+id: 42
+data: update
+
 ```
 
-*Note: The frontend explicitly checks for the `data: update` message. Once received, it will automatically trigger a new request to `/data`.*
+The browser requests the initial snapshot and subscribes to the stream. It skips notifications for revisions it has already loaded. If several updates arrive during a request, it checks whether the response covers them before requesting another snapshot. Older backends can omit revision fields and event IDs, but the client cannot deduplicate unversioned notifications.
 
----
+## Reloading a datapack
 
-## 3. Addon Scripts Endpoint (Optional)
-**`GET /addons/scripts`**
+`rhombus preview PATH` reopens the pack and applies the selected overlays and extra registries on every rebuild. In Python, supply a loader to pick up additions, edits and deletions.
 
-The frontend supports loading dynamic frontend scripts (Javascript or Typescript) injected by the backend. This is particularly useful for loading specific UI extensions, such as `deepslate.ts` for advanced 3D rendering or custom noise logic.
+```python
+from pathlib import Path
+from rhombus import preview
 
-If your backend does not support addons, you can safely return a `404 Not Found` or an empty array `[]`. The frontend will gracefully ignore it.
-
-### Request Details
-- **Method:** `GET`
-
-### Response Format
-Returns a JSON array of script objects.
-
-```json
-[
-  {
-    "name": "deepslate.ts",
-    "url": "/addons/scripts/0"
-  },
-  {
-    "name": "custom-addon.js",
-    "url": "/addons/scripts/custom"
-  }
-]
+path = Path("pack")
+preview.serve(
+    loader=lambda: preview.resources_from_datapack(path),
+    watch_path=path,
+)
 ```
 
-- `name` (String): The name of the script. If it ends with `.ts`, the frontend will transpile it using `sucrase` on the fly before execution.
-- `url` (String): The path relative to the backend's base URL from which the frontend can download the raw script content.
-
----
-
-## 4. Addon Script Content Endpoint (Optional)
-**`GET {script.url}`**
-
-If the `/addons/scripts` endpoint returned scripts, the frontend will subsequently request the raw content of each script using the provided `url`.
-
-### Request Details
-- **Method:** `GET`
-- **Query Parameters:** `t` (Cache-busting timestamp)
-
-### Response Format
-Return the raw source code of the script. 
-- Ensure the `Content-Type` header is set appropriately (e.g., `text/typescript` for `.ts` files or `application/javascript` for `.js` files).
-
-## Summary Workflow
-
-1. The frontend boots up and requests `GET /addons/scripts` to load any injected plugins.
-2. It fetches `GET /data` to get the initial state of the resources.
-3. It opens an SSE connection to `GET /events`.
-4. When the backend regenerates files, it sends `data: update\n\n` through the `/events` stream.
-5. The frontend responds by re-fetching `GET /data` and updating the UI instantly.
+The frontend registers built-in visualizers and mod density functions at build time through `src/main.tsx`. Custom backends only need to provide data and events. The browser does not download or transpile add-on scripts from the backend.
