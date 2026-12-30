@@ -130,7 +130,7 @@ def noise(
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#noise)
     """
-    @implementation(until=113)
+    @implementation(until=118)
     def noise_legacy():
         if shift_x.AST == shift_y.AST == shift_z.AST == Density(0).AST:
             return Density(vt.noise(noise.build(), xz_scale, y_scale))
@@ -264,18 +264,18 @@ def weird_scaled_sampler(
             factors = [0.5, 0.75, 1.0, 2.0, 3.0]
 
         functions = [
-            factor * abs(Density(noise(
+            factor * abs(noise.sample(
                 xz_scale=1.0 / factor,
                 y_scale=1.0 / factor,
-            )))
+            ))
             for factor in factors
         ]
 
-        return Density(interval_select(
-            input=input.build(),
+        return interval_select(
+            input=input,
             thresholds=thresholds,
             functions=functions,
-        ))
+        )
         
         
 # ======// Random Number Sampler //==============================================================//

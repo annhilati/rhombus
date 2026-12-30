@@ -17,6 +17,7 @@ __all__ = [
     "domain_pin",
 ]
 
+from math import ceil
 from typing import Literal, Optional
 
 from rhombus.library.vanilla.types import VerticalAnchor # re-export
@@ -57,9 +58,6 @@ def gradient(
         tiling (Literal["extrapolate", "clamp_to_edge", "repeat", "mirrored_repeat"]): The
             tiling method to use for coordinates outside the gradient range.
     """
-    if from_coordinate == to_coordinate: # we need this here to prevent ZeroDivisionError in extrapolation lol
-        raise ValueError("from_coordinate and to_coordinate must not be equal")
-
     if (isinstance(from_coordinate, VerticalAnchor) or isinstance(to_coordinate, VerticalAnchor)) and axis != "y":
         raise ValueError("Vertical anchors can only be used with the Y-axis")
     
@@ -68,12 +66,25 @@ def gradient(
     if isinstance(to_coordinate, VerticalAnchor) and to_coordinate.type == "absolute":
         to_coordinate = to_coordinate.value
 
+    if from_coordinate == to_coordinate:
+        raise ValueError("from_coordinate and to_coordinate must not be equal")
+
     if tiling == "extrapolate" and isinstance(from_coordinate, int) and isinstance(to_coordinate, int):
         m = (to_value - from_value) / (to_coordinate - from_coordinate)
         b = from_value - m * from_coordinate
-        from_coordinate, to_coordinate = -_coord_limit, _coord_limit
+        # Match y()'s vertical range while covering the full horizontal world.
+        limit = int(_gradient_value_limit) if axis == "y" else _coord_limit
+        from_coordinate, to_coordinate = -limit, limit
         from_value, to_value = m * from_coordinate + b, m * to_coordinate + b
         tiling = "clamp_to_edge"
+
+    # Scaling both endpoints together preserves the slope and intercept.
+    scale = max(1, ceil(max(abs(from_value), abs(to_value)) / _gradient_value_limit))
+    from_value /= scale
+    to_value /= scale
+
+    def scaled(node):
+        return Density(node) * scale if scale != 1 else Density(node)
 
     @implementation(until=113)
     def y_clamped_gradient():
@@ -108,20 +119,20 @@ def gradient(
                     const_v = to_v if from_c < to_c else from_v
                 else:
                     const_v = from_v if from_c < to_c else to_v
-                return Density(const_v)
+                return Density(const_v * scale)
 
             from_c, to_c = new_from_c, new_to_c
             from_v = m * from_c + b
             to_v = m * to_c + b
 
-        return Density(
+        return scaled(
             lt.y_clamped_gradient(from_c, to_c, from_v, to_v)
         )
         
     @implementation
     def gradient():
         # VerticalAnchor validation is done by the gradient and VerticalAnchor models
-        return Density(
+        return scaled(
             vt.gradient(axis, tiling, from_coordinate, to_coordinate, from_value, to_value)
         )
 
@@ -325,11 +336,11 @@ def slice(df: AnyDensity, *, x: Optional[int] = None, y: Optional[int] = None, z
     @implementation(since=113)
     def slice():
         tree = df.AST.build()
-        if x:
+        if x is not None:
             tree = vt.slice(input=tree, axis="x", coordinate=x)
-        if y:
+        if y is not None:
             tree = vt.slice(input=tree, axis="y", coordinate=y)
-        if z:
+        if z is not None:
             tree = vt.slice(input=tree, axis="z", coordinate=z)
         return Density(tree)
 
@@ -346,19 +357,14 @@ def domain_shift(df: AnyDensity, *, dx: AnyDensity = 0, dy: AnyDensity = 0, dz: 
     """
     @implementation(since=125.1)
     def domain_warp():
-        if all(o.build() == Density(0).build() for o in (dx, dy, dz)):
+        offsets = [o.build() for o in (dx, dy, dz)]
+        offsets = [None if isinstance(o, vt.constant) and o.value == 0 else o for o in offsets]
+        if all(o is None for o in offsets):
             return df
-        return Density(
-            vt.domain_warp(
-                input=df.build(),
-                offset_x=dx.build() if not (dx.build() == Density(0).build()) else None,
-                offset_y=dy.build() if not (dy.build() == Density(0).build()) else None,
-                offset_z=dz.build() if not (dz.build() == Density(0).build()) else None,
-            )
-        )
+        return Density(vt.domain_warp(df.build(), *offsets))
 
 
-_x, _y, _z = x, y, z
+_axis_coordinates = {"x": x, "y": y, "z": z}
 
 @macro
 def domain_pin(df: AnyDensity, *, x: AnyDensity = ..., y: AnyDensity = ..., z: AnyDensity = ...) -> Density:
@@ -372,16 +378,17 @@ def domain_pin(df: AnyDensity, *, x: AnyDensity = ..., y: AnyDensity = ..., z: A
     **NOTE:** Caching inside of `domain_shift` does not work, because it uses
     an isolated evaluation context that bypasses caches.
     """
-    if all(a is None or isinstance(a.build(), vt.constant) for a in (x, y, z)):
-        return slice(
-            df,
-            x=x.build().value if x is not ... else None,
-            y=y.build().value if y is not ... else None,
-            z=z.build().value if z is not ... else None
-        )
-    return domain_shift(
-        df,
-        dx=x-_x() if x is not ... else 0,
-        dy=y-_y() if y is not ... else 0,
-        dz=z-_z() if z is not ... else 0
-    )
+    fixed = {}
+    offsets = {}
+    for axis, pin in zip("xyz", (x, y, z)):
+        if pin is ...:
+            continue
+        target = pin.build()
+        if isinstance(target, vt.constant):
+            fixed[axis] = int(target.value)
+        else:
+            # Truncating the offset instead would depend on the current position.
+            offsets["d" + axis] = math.truncate(target) - _axis_coordinates[axis]()
+
+    result = slice(df, **fixed) if fixed else df
+    return domain_shift(result, **offsets) if offsets else result
