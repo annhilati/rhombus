@@ -49,10 +49,7 @@ def test_deserialize_forward_ref_and_custom_node():
     assert isinstance(node, CustomConfig)
     assert node.identifier == "minecraft:custom_ref"
 
-    # Deserializing via DensityFunction
-    from rhombus.runtime import rho
-    rho.density_function_type_deserialization_register["test:custom_density"] = CustomDensity
-
+    # Deserializing via DensityFunction (auto-registered via TypedDatapackNode)
     df = DensityFunction.deserialize_toplevel(
         {"type": "test:custom_density", "config": "minecraft:custom_ref"}
     )

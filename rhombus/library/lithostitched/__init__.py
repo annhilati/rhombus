@@ -18,11 +18,9 @@ __extension__ = _ModExtension(
     namespace="lithostitched",
     version=(1, 6, 0),
     preview_beet_file_extensions={LithostitchedFastNoiseConfig},
-    density_functions={
-        cls.id: cls
-        for name, cls in types.__dict__.items()
-        if isinstance(cls, type)
-        and issubclass(cls, _DensityFunction)
-        and hasattr(cls, "id")
-    },
+    on_apply=lambda _env: [
+        _DensityFunction.register_type(cls)
+        for cls in types.__dict__.values()
+        if isinstance(cls, type) and issubclass(cls, _DensityFunction) and hasattr(cls, "id")
+    ],
 )

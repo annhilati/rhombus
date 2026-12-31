@@ -112,10 +112,6 @@ class RhombusEnvironment:
         instead of a UUID.
         """
 
-        # Registries
-        self.density_function_type_deserialization_register: dict[str, type["DensityFunction"]] = {}
-        "Mapping of all `DensityFunction` subclasses that are used for deserialization, with their ids as the keys."
-
         # Preview
         self.preview_beet_file_extensions: set[type["BeetFile"]] = set()
         "Set of `BeetFile` representing datapack files to include when previewing a datapack."  # This was introduced for the CLI, so extensions can be stated
@@ -291,21 +287,12 @@ class ModExtension:
         namespace="lithostitched",
         version=(1, 20),
         preview_beet_file_extensions={LithostitchedFastNoiseConfig},
-        density_functions={
-            cls.id: cls
-            for name, cls in types.__dict__.items()
-            if isinstance(cls, type)
-            and issubclass(cls, DensityFunction)
-            and hasattr(cls, "id")
-        }
     )
     ```
 
     Parameters:
         namespace (str): Identifier for the extension
         version (DatapackVersion | VersionString | VersionTuple | None): The default version to set in the environment when the extension is loaded.
-        density_functions (dict[str, DensityFunction]): Mapping of additional density function types
-            (their identifiers) as the keys. This is mainly used for deserializing density function from JSON dictionaries.
         preview_beet_file_extensions (set[BeetFile]): Beet file classes for datapack file types to include in the
             Rhombus Preview. 
         on_apply (Optional[Callable[[RhombusEnvironment], Any]]): Custom function that is called, when the extension is loaded.
@@ -313,7 +300,6 @@ class ModExtension:
 
     namespace: str
     version: VersionTuple | None = None
-    density_functions: dict[str, type["DensityFunction"]] | list[type["DensityFunction"]] = dataclasses.field(default_factory=dict)
     preview_beet_file_extensions: set[type["BeetFile"]] = dataclasses.field(default_factory=set)
     on_apply: Optional[Callable[["RhombusEnvironment"], Any]] = None
 
@@ -326,26 +312,10 @@ class ModExtension:
     def apply(self, env: "RhombusEnvironment") -> None:
         if self.on_apply:
             self.on_apply(env)
-            
+
         if self.version is not None and self.namespace not in env.versions:
             env.versions[self.namespace] = self.version
-        if isinstance(self.density_functions, dict):
-            env.density_function_type_deserialization_register.update(self.density_functions)
-        else:
-            def _extract_all_known_ids(cls: type) -> list[str]:
-                if not hasattr(cls, "id"):
-                    return []
-                ids = [getattr(cls, "id")]
-                legacy = getattr(cls, "__rhombus_legacy_values__", {})
-                if "id" in legacy:
-                    ids.extend(legacy["id"].values())
-                return ids
 
-            for cls in self.density_functions:
-                for fid in _extract_all_known_ids(cls):
-                    if fid:
-                        env.density_function_type_deserialization_register[fid] = cls
-                        
         env.preview_beet_file_extensions.update(self.preview_beet_file_extensions)
 
 

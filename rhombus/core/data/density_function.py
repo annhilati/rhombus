@@ -13,66 +13,37 @@ import warnings
 
 from beet.contrib.worldgen import WorldgenDensityFunction
 
-from rhombus.core.data.node import DatapackNode, field
+from rhombus.core.data.node import DatapackNode, TypedDatapackNode, field
 from rhombus.core.utils import JSONDict, JSONValue, BeetFile
 from rhombus import runtime
 
 
 # ======// DensityFunction Base Class //==========================================================//
 
-class DensityFunction(DatapackNode):
+class DensityFunction(TypedDatapackNode):
     """The **`DensityFunction`** base class implements functionality for nodes
     in the abstract syntax tree of Rhombus that also resemble operations in the
     abstract syntax tree of a density function (so called density function types).
     """
 
     fileclass: ClassVar[type[BeetFile]] = WorldgenDensityFunction
-    id: ClassVar[str]
 
     # ======// Serialization //===================================================================//
 
-    def serialize_toplevel(self) -> JSONDict:
-        type_id = self.id
-        if (legacy_values := self.__class__.__rhombus_legacy_values__.get("id")):
-            ns = self.__class__.__rhombus_namespace__
-            for threshold, val in sorted(legacy_values.items(), reverse=False):
-                if runtime.rho._check_version(threshold, namespace=ns) is False:
-                    type_id = val
-                    break
-
-        return {"type": type_id} | super().serialize_toplevel()
-
-    # serialize_inline() is inherited from DatapackNode
+    @classmethod
+    def _on_unknown_type(cls, type_id: str, data: JSONDict) -> Self:
+        warnings.warn(
+            f"Could not deserialize density function with type '{type_id}' from dictionary "
+            "because no DensityFunction class with that id is defined. "
+            "A 'Unknown' type instance was created instead, containing the raw data."
+        )
+        return Unknown.deserialize_toplevel(data)
 
     @classmethod
-    def deserialize_toplevel(cls, data: JSONDict | float | int) -> Self:
-
+    def deserialize_toplevel(cls, data: JSONDict | float | int | str) -> Self:
         if cls is DensityFunction:
-            # Standard JSON object with 'type' key
             if isinstance(data, dict):
-                type_field: str | None = data.get("type")
-
-                if type_field is None:
-                    raise ValueError(
-                        "Cannot deserialize density function from dictionary without key 'type'"
-                    )
-                if ":" not in type_field:
-                    type_field = "minecraft:" + type_field
-
-                target_class = runtime.rho.density_function_type_deserialization_register.get(
-                    type_field
-                )
-                if target_class is None:
-                    warnings.warn(
-                        f"Could not deserialize density function with type '{type_field}' from dictionary "
-                        "because no DensityFunction class with that id is defined. "
-                        "A 'Unknown' type instance was created instead, containing the raw data."
-                    )
-                    return Unknown.deserialize_toplevel(data)
-
-                return target_class.deserialize_toplevel(data)
-
-            # Literal constant
+                return super().deserialize_toplevel(data)
             elif isinstance(data, (int, float)):
                 return constant(float(data))
             elif isinstance(data, str):

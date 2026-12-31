@@ -15,11 +15,9 @@ from rhombus.core.data.density_function import DensityFunction as _DensityFuncti
 __extension__ = _ModExtension(
     namespace="ikblibrary",
     version=(1, 0, 0),
-    density_functions={
-        cls.id: cls
-        for name, cls in types.__dict__.items()
-        if isinstance(cls, type)
-        and issubclass(cls, _DensityFunction)
-        and hasattr(cls, "id")
-    },
+    on_apply=lambda _env: [
+        _DensityFunction.register_type(cls)
+        for cls in types.__dict__.values()
+        if isinstance(cls, type) and issubclass(cls, _DensityFunction) and hasattr(cls, "id")
+    ],
 )

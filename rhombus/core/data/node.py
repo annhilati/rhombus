@@ -1,5 +1,6 @@
 __all__ = [
     "DatapackNode",
+    "TypedDatapackNode",
     "field",
     "FieldMeta",
     "walk",
@@ -265,6 +266,15 @@ class NodeDataclassTransformer(type):
             pass
         cls.__rhombus_fields__ = rhombus_fields
 
+        if (
+            "TypedDatapackNode" in globals()
+            and issubclass(cls, TypedDatapackNode)
+            and cls is not TypedDatapackNode
+            and TypedDatapackNode not in cls.__bases__
+            and hasattr(cls, "id")
+        ):
+            cls._registry_root.register_type(cls)
+
         return cls
 
 
@@ -458,6 +468,82 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
     def deserialize_inline(cls, data: JSONValue):
         """Creates an instance of this node class from a JSON dictionary."""
         return cls.deserialize_toplevel(data)
+
+
+class TypedDatapackNode(DatapackNode, init=False):
+    """Base class for polymorphic `DatapackNode` families discriminated by a JSON `"type"` key.
+
+    Each direct subclass of `TypedDatapackNode` (such as `DensityFunction`, `MaterialRule`,
+    or `MaterialCondition`) receives its own isolated `_type_registry`. Concrete subclasses
+    with an `id: ClassVar[str]` attribute are automatically registered under their family root.
+    """
+
+    id: ClassVar[str]
+    _type_registry: ClassVar[dict[str, type[Self]]]
+    _registry_root: ClassVar[type["TypedDatapackNode"]]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if TypedDatapackNode in cls.__bases__:
+            cls._type_registry = {}
+            cls._registry_root = cls
+
+    @classmethod
+    def register_type(cls, node_cls: type["TypedDatapackNode"]) -> None:
+        """Registers `node_cls` (and any legacy `id` values) on this family's registry."""
+        root = getattr(cls, "_registry_root", cls)
+        if not hasattr(node_cls, "id"):
+            return
+        ids = [getattr(node_cls, "id")]
+        legacy = getattr(node_cls, "__rhombus_legacy_values__", {})
+        if "id" in legacy:
+            ids.extend(legacy["id"].values())
+        for fid in ids:
+            if fid:
+                root._type_registry[fid] = node_cls
+
+    def serialize_toplevel(self) -> JSONDict:
+        from rhombus.runtime import rho
+
+        type_id = self.id
+        if (legacy_values := self.__class__.__rhombus_legacy_values__.get("id")):
+            ns = self.__class__.__rhombus_namespace__
+            for threshold, val in sorted(legacy_values.items(), reverse=False):
+                if rho._check_version(threshold, namespace=ns) is False:
+                    type_id = val
+                    break
+
+        return {"type": type_id} | super().serialize_toplevel()
+
+    @classmethod
+    def _on_unknown_type(cls, type_id: str, data: JSONDict) -> Self:
+        raise ValueError(
+            f"Unknown {cls.__name__} type '{type_id}': no subclass with that id is registered."
+        )
+
+    @classmethod
+    def deserialize_toplevel(cls, data: JSONDict) -> Self:
+        root = getattr(cls, "_registry_root", None)
+        if root is not None and cls is root:
+            if not isinstance(data, dict):
+                raise TypeError(
+                    f"Cannot deserialize {cls.__name__} from type '{type(data).__name__}' at top level"
+                )
+            type_field: str | None = data.get("type")
+            if type_field is None:
+                raise ValueError(
+                    f"Cannot deserialize {cls.__name__} from dictionary without key 'type'"
+                )
+            if ":" not in type_field:
+                type_field = "minecraft:" + type_field
+
+            target_class = cls._type_registry.get(type_field)
+            if target_class is None:
+                return cls._on_unknown_type(type_field, data)
+
+            return target_class.deserialize_toplevel(data)
+
+        return super().deserialize_toplevel(data)
 
 
 def get_known_datapack_types() -> dict[str, Any]:
