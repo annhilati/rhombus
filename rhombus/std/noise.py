@@ -18,7 +18,7 @@ from typing import Literal, ClassVar
 import math as pymath
 import uuid
 
-from rhombus.library.vanilla import types as vt, legacy_types as lt
+from rhombus.library.vanilla import density_function_types as dft
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus.std.builtin.rhombus_object import DatapackResourceConfig
@@ -62,7 +62,7 @@ class Noise(DatapackResourceConfig):
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Noise) • [Wikipedia](https://en.wikipedia.org/wiki/Perlin_noise)
     """
-    _resource_type: ClassVar = vt.NoiseDefinition
+    _resource_type: ClassVar = dft.NoiseDefinition
 
     base_octave: int
     amplitudes: list[float]
@@ -70,11 +70,11 @@ class Noise(DatapackResourceConfig):
     normalize: bool | Literal["legacy"] = True 
 
 
-    def build(self) -> vt.NoiseDefinition:
+    def build(self) -> dft.NoiseDefinition:
         if runtime.rho.datapack_version is not None and runtime.rho.datapack_version < 113:
-            return vt.NoiseDefinition(base_octave=self.base_octave, amplitude_modifiers=self.amplitudes) 
+            return dft.NoiseDefinition(base_octave=self.base_octave, amplitude_modifiers=self.amplitudes) 
 
-        return vt.NoiseDefinition(
+        return dft.NoiseDefinition(
             base_octave=self.base_octave,
             base_amplitude=self.base_amplitude,
             normalize=self.normalize,
@@ -133,12 +133,12 @@ def noise(
     @implementation(until=113)
     def noise_legacy():
         if shift_x.AST == shift_y.AST == shift_z.AST == Density(0).AST:
-            return Density(vt.noise(noise.build(), xz_scale, y_scale))
-        return Density(lt.shifted_noise(noise.build(), xz_scale, y_scale, shift_x.build(), shift_y.build(), shift_z.build()))
+            return Density(dft.noise(noise.build(), xz_scale, y_scale))
+        return Density(dft.shifted_noise(noise.build(), xz_scale, y_scale, shift_x.build(), shift_y.build(), shift_z.build()))
     
     @implementation
     def noise_modern():
-        return Density(vt.noise(noise.build(), xz_scale, y_scale, shift_x.build(), shift_y.build(), shift_z.build()))
+        return Density(dft.noise(noise.build(), xz_scale, y_scale, shift_x.build(), shift_y.build(), shift_z.build()))
 
 
 def blended_noise(
@@ -166,7 +166,7 @@ def blended_noise(
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#old_blended_noise)
     """
     return Density(
-        vt.old_blended_noise(
+        dft.old_blended_noise(
             xz_scale, y_scale, xz_factor, y_factor, smear_scale_multiplier
         )
     )
@@ -179,7 +179,7 @@ def shift(argument: Noise) -> Density:
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#shift)
     """
-    return Density(vt.shift(argument.build()))
+    return Density(dft.shift(argument.build()))
 
 
 @macro
@@ -189,7 +189,7 @@ def shift_a(argument: Noise) -> Density:
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#shift_a)
     """
-    return Density(vt.shift_a(argument.build()))
+    return Density(dft.shift_a(argument.build()))
 
 
 @macro
@@ -199,7 +199,7 @@ def shift_b(argument: Noise) -> Density:
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#shift_b)
     """
-    return Density(vt.shift_b(argument.build()))
+    return Density(dft.shift_b(argument.build()))
 
 
 @macro
@@ -214,7 +214,7 @@ def end_outer_islands() -> Density:
     """
     @implementation(since=113)
     def end_outer_islands():
-        return Density(vt.end_outer_islands())
+        return Density(dft.end_outer_islands())
 
 
 @macro
@@ -226,7 +226,7 @@ def end_islands() -> Density:
     """
     @implementation(until=113)
     def legacy():
-        return Density(lt.end_islands())
+        return Density(dft.end_islands())
 
     @implementation
     def modern():
@@ -246,7 +246,7 @@ def weird_scaled_sampler(
 ) -> Density:
     @implementation(until=104)
     def legacy():
-        return Density(lt.weird_scaled_sampler(
+        return Density(dft.weird_scaled_sampler(
             input=input.build(),
             noise=noise.build(),
             rarity_value_mapper=rarity_value_mapper,

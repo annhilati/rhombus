@@ -1,41 +1,82 @@
-from typing import Self
+from contextvars import ContextVar
+from typing import Any, Callable, Self
 import dataclasses
 
+from rhombus.core.deferred import Deferred
 from rhombus.core.utils import JSONDict
 from rhombus.std.builtin.rhombus_object import RhombusObject
 
-from .models import MaterialRule, block, sequence, BlockState
+from .types.rules import MaterialRule, Reference, sequence
+
+
+type AnyMaterial = Material | MaterialRule | Deferred[MaterialRule] | str
+type _ScopedRule = tuple["Material", MaterialRule | Deferred[MaterialRule]]
+
+_ACTIVE_SCOPES: ContextVar[tuple[list[_ScopedRule], ...]] = ContextVar(
+    "rhombus_material_active_scopes",
+    default=(),
+)
 
 
 @dataclasses.dataclass(frozen=False)
 class Material(RhombusObject):
 
-    AST: MaterialRule
+    AST: Deferred[MaterialRule]
 
-    def __init__(self, v: Material | MaterialRule | str | None = None):
+    def __init__(self, v: AnyMaterial | None = None):
         if v is None:
-            self.AST = MaterialRule()
-        if isinstance(v, Material):
+            self.AST = Deferred.value(sequence([]))
+        elif isinstance(v, Material):
             self.AST = v.AST
-        elif isinstance(v, MaterialRule):
+        elif isinstance(v, Deferred):
             self.AST = v
-        # elif isinstance(v, str): # TODO: Add referencing
-        #     self.AST = self.block(v).AST
+        elif isinstance(v, MaterialRule):
+            self.AST = Deferred.value(v)
+        elif isinstance(v, str):
+            identifier = "minecraft:" + v if ":" not in v else v
+            self.AST = Deferred.value(Reference(target=identifier))
         else:
-            raise TypeError
+            raise TypeError(f"Cannot resolve object of type {type(v).__name__} to a Material")
 
+    def __repr__(self) -> str:
+        return self.AST.__repr__()
 
     def build(self) -> MaterialRule:
-        return self.AST
+        return self.AST.build()
 
-    
     @classmethod
-    def block(cls, identifier: str, properties: JSONDict = {}) -> Self:
-        identifier = "minecraft:" + identifier if not ":" in identifier else identifier
-        return cls(block(BlockState(id=identifier, properties=properties or None)))
+    def _emit_to_scope(cls, target: "Material", rule: MaterialRule | Deferred[MaterialRule]) -> bool:
+        scopes = _ACTIVE_SCOPES.get()
+        if not scopes:
+            return False
+        scopes[-1].append((target, rule))
+        return True
 
-    # IDEA: rename to run?
-    def append(self, material: Material) -> None:
-        if isinstance(self.AST, sequence):
-            self.AST.sequence.append(material.build())
-        self.AST = sequence([self.AST, material.build()])
+    @classmethod
+    def _capture_scope[T](cls, fn: Callable[[], T]) -> tuple[list[_ScopedRule], T]:
+        captured: list[_ScopedRule] = []
+        token = _ACTIVE_SCOPES.set((*_ACTIVE_SCOPES.get(), captured))
+        try:
+            res = fn()
+        finally:
+            _ACTIVE_SCOPES.reset(token)
+        return captured, res
+
+    def run(self, material: AnyMaterial) -> None:
+        item = Material(material).AST
+        item_raw = getattr(item, "_value", None)
+        new_items = list(item_raw.sequence) if isinstance(item_raw, sequence) else [item]
+
+        if _ACTIVE_SCOPES.get():
+            for sub in new_items:
+                self._emit_to_scope(self, sub)
+            return
+
+        raw = getattr(self.AST, "_value", None)
+        if isinstance(raw, sequence):
+            self.AST = Deferred.value(sequence([*raw.sequence, *new_items]))
+        else:
+            self.AST = Deferred.value(sequence([self.AST, *new_items]))
+
+    def append(self, material: AnyMaterial) -> None:
+        self.run(material)

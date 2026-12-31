@@ -1,7 +1,7 @@
 from typing import ClassVar
 
 from rhombus.core.data.density_function import MappedDensityFunction, DensityFunction
-from rhombus.library.vanilla.types import NoiseDefinition
+from rhombus.library.vanilla.density_function_types import NoiseDefinition
 
 
 class invert(MappedDensityFunction):

@@ -8,5 +8,5 @@ __all__ = [
 from typing import Callable
 
 from rhombus.core.data import DensityFunction
-from rhombus.library.vanilla import types as vt
+from rhombus.library.vanilla import density_function_types as dft
 from rhombus.engine.optimization.cache_insertion import * # re-export

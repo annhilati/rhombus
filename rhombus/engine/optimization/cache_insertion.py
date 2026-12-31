@@ -19,7 +19,7 @@ from rhombus.engine.utils import (
     generate_identifier,
     unwrap_nested_references,
 )
-from rhombus.library.vanilla import types as vt
+from rhombus.library.vanilla import density_function_types as dft
 from rhombus.std.builtin.density import Density
 
 
@@ -128,7 +128,7 @@ def _count_cacheable_occurrences(root: DatapackNode) -> dict[DatapackNode, int]:
 def insert_caches(
     root: DensityFunction,
     *conditions: CacheCondition,
-    wrapper: Callable[[DensityFunction], DensityFunction] = vt.cache,
+    wrapper: Callable[[DensityFunction], DensityFunction] = dft.cache,
     unwrap_references: bool = True,
 ) -> tuple[DensityFunction, dict[DensityFunction, int]]:
     """Inserts cache wrappers around nodes matching all `conditions`, tracking deduplication and cache scopes."""

@@ -2,7 +2,7 @@ __all__ = ["beardifier", "blend_alpha", "blend_density", "blend_offset"]
 
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro
-from rhombus.library.vanilla import types as vt
+from rhombus.library.vanilla import density_function_types as dft
 
 
 @macro
@@ -15,7 +15,7 @@ def beardifier() -> Density:
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#beardifier)
     """
-    return Density(vt.beardifier())
+    return Density(dft.beardifier())
 
 
 @macro
@@ -29,7 +29,7 @@ def blend_alpha() -> Density:
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#blend_alpha)
     """
-    return Density(vt.blend_alpha())
+    return Density(dft.blend_alpha())
 
 
 @macro
@@ -43,7 +43,7 @@ def blend_offset() -> Density:
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#blend_offset)
     """
-    return Density(vt.blend_offset())
+    return Density(dft.blend_offset())
 
 
 @macro
@@ -60,4 +60,4 @@ def blend_density(df: AnyDensity) -> Density:
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#blend_density)
     """
-    return Density(vt.blend_density(df.build()))
+    return Density(dft.blend_density(df.build()))

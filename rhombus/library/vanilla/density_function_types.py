@@ -1,6 +1,3 @@
-# IDEA: Should material become a core part of Rhombus, put all density function types (legacy ones too)
-#       in one module, noise and structs in others.
-
 from typing import ClassVar, Literal, Optional
 
 from beet.contrib.worldgen import WorldgenNoise
@@ -16,9 +13,10 @@ from rhombus.core.data import (
     CodecStruct,
     field,
 )
-from rhombus.core.utils import JSONDict, BeetFile
+from rhombus.core.utils import BeetFile
 from rhombus import runtime
 
+from rhombus.library.vanilla.common import VerticalAnchor
 
 literal_number_limit: float = 1000000.0
 """The maximum literal value allowed as a density function shorthand and
@@ -114,35 +112,6 @@ class find_top_surface(DensityFunction, versions=(82, ...)):
 class floor(RoundingDensityFunction, versions=(111, ...)):
     id: ClassVar[str] = "minecraft:floor"
 
-
-class VerticalAnchor(CodecStruct):
-    type: Literal["absolute", "above_bottom", "below_top", "relative_to_sea_level"]
-    value: int = field(validate=lambda x: -2032 <= x <= 2031)
-
-    @classmethod
-    def Absolute(cls, height: int):
-        return cls(type="absolute", value=height)
-
-    @classmethod
-    def Above_bottom(cls, height: int):
-        return cls(type="above_bottom", value=height)
-
-    @classmethod
-    def Below_top(cls, depth: int):
-        return cls(type="below_top", value=depth)
-
-    @classmethod
-    def Relative_to_sea_level(cls, height: int):
-        return cls(type="relative_to_sea_level", value=height)
-
-    def serialize_toplevel(self) -> JSONDict:
-        return {
-            self.type: self.value
-        }
-
-    @classmethod
-    def deserialize_toplevel(cls, data: JSONDict):
-        return cls(type=list(data.keys())[0], value=list(data.values())[0])
 
 class gradient(DensityFunction, versions=(113, ...)):
     id: ClassVar[str] = "minecraft:gradient"
@@ -319,3 +288,67 @@ class upscale(DensityFunction, versions=(125, ...)):
     x: AxisScaling
     y: AxisScaling
     z: AxisScaling
+    
+  
+# ======// Legacy Density Function Types //======================================================//
+    
+    
+class cache_2d(MappedDensityFunction, versions=(9, 118)):
+    id: ClassVar[str] = "minecraft:cache_2d"
+
+
+class cache_all_in_cell(MappedDensityFunction, versions=(9, 118)):
+    id: ClassVar[str] = "minecraft:cache_all_in_cell"
+
+
+class end_islands(SimpleDensityFunction, versions=(9, 113)):
+    id: ClassVar[str] = "minecraft:end_islands"
+
+
+class flat_cache(MappedDensityFunction, versions=(9, 118)):
+    id: ClassVar[str] = "minecraft:flat_cache"
+    
+    
+class interpolated(MappedDensityFunction, versions=(9, 125)):
+    id: ClassVar[str] = "minecraft:interpolated"
+    cell_size_xz: int = field(added_with=118, validate=lambda x: x > 0)
+    cell_size_y: int = field(added_with=118, validate=lambda x: x > 0)
+
+
+class shifted_noise(DensityFunction, versions=(9, 118)):
+    id: ClassVar[str] = "minecraft:shifted_noise"
+    noise: NoiseDefinition
+    xz_scale: float
+    y_scale: float
+    shift_x: DensityFunction
+    shift_y: DensityFunction
+    shift_z: DensityFunction
+    
+
+class slide(MappedDensityFunction, versions=(9, 10)):
+    id: ClassVar[str] = "minecraft:slide"
+
+
+class terrain_shaper_spline(DensityFunction, versions=(9, 10)):
+    id: ClassVar[str] = "minecraft:terrain_shaper_spline"
+    spline: Literal["offset", "factor", "jaggedness"]
+    min_value: float
+    max_value: float
+    continentalness: DensityFunction
+    erosion: DensityFunction
+    weirdness: DensityFunction
+
+
+class weird_scaled_sampler(DensityFunction, versions=(9, 104)):
+    id: ClassVar[str] = "minecraft:weird_scaled_sampler"
+    input: DensityFunction
+    noise: NoiseDefinition
+    rarity_value_mapper: Literal["type_1", "type_2"]
+
+
+class y_clamped_gradient(DensityFunction, versions=(9, 113)):
+    id: ClassVar[str] = "minecraft:y_clamped_gradient"
+    from_y: int = field(validate=lambda x: -4064 <= x <= 4062)
+    to_y: int = field(validate=lambda x: -4064 <= x <= 4062)
+    from_value: float
+    to_value: float

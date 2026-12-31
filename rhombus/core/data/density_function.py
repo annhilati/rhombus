@@ -170,8 +170,8 @@ class Reference(DensityFunction):
         if self.definition is not None:
             return self.definition.serialize_toplevel()
 
-        import rhombus.library.vanilla.types as vt
-        return vt.add(self, constant(0.0)).serialize_toplevel()
+        import rhombus.library.vanilla.density_function_types as dft
+        return dft.add(self, constant(0.0)).serialize_toplevel()
 
     def serialize_inline(self) -> str:
         return self.target
@@ -208,15 +208,15 @@ class constant(DensityFunction):
         return cls(float(data))
 
     def serialize_toplevel(self) -> float | JSONDict:
-        import rhombus.library.vanilla.types as vt 
+        import rhombus.library.vanilla.density_function_types as dft 
 
         def ensure_not_exceeding_limit(value: float) -> JSONValue:
-            if abs(value) <= vt.literal_number_limit:
+            if abs(value) <= dft.literal_number_limit:
                 return value
 
-            return vt.mul(
-                ensure_not_exceeding_limit(value / vt.literal_number_limit),
-                vt.literal_number_limit,
+            return dft.mul(
+                ensure_not_exceeding_limit(value / dft.literal_number_limit),
+                dft.literal_number_limit,
             ).serialize_inline()
 
         return ensure_not_exceeding_limit(self.value)

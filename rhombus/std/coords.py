@@ -19,14 +19,14 @@ __all__ = [
 
 from typing import Literal, Optional
 
-from rhombus.library.vanilla.types import VerticalAnchor # re-export
-from rhombus.library.vanilla import types as vt, legacy_types as lt
+from rhombus.library.vanilla.density_function_types import VerticalAnchor # re-export
+from rhombus.library.vanilla import density_function_types as dft
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus.std import math, _unicoords
 
 _coord_limit = 30 * 10**6
-_gradient_value_limit = vt.literal_number_limit
+_gradient_value_limit = dft.literal_number_limit
 
 
 # ======// Vanilla Coverage //====================================================================//
@@ -115,14 +115,14 @@ def gradient(
             to_v = m * to_c + b
 
         return Density(
-            lt.y_clamped_gradient(from_c, to_c, from_v, to_v)
+            dft.y_clamped_gradient(from_c, to_c, from_v, to_v)
         )
         
     @implementation
     def gradient():
         # VerticalAnchor validation is done by the gradient and VerticalAnchor models
         return Density(
-            vt.gradient(axis, tiling, from_coordinate, to_coordinate, from_value, to_value)
+            dft.gradient(axis, tiling, from_coordinate, to_coordinate, from_value, to_value)
         )
 
 
@@ -147,7 +147,7 @@ def distance_to_point(
     """
     @implementation(since=113)
     def distance_to_point():
-        return Density(vt.distance_to_point(point, metric))
+        return Density(dft.distance_to_point(point, metric))
 
 
 @macro
@@ -168,7 +168,7 @@ def find_top_surface(
     @implementation(since=82)
     def find_top_surface():
         return Density(
-            vt.find_top_surface(df.build(), upper_bound=start.build(), lower_bound=stop, cell_height=step_size)
+            dft.find_top_surface(df.build(), upper_bound=start.build(), lower_bound=stop, cell_height=step_size)
         )
 
 
@@ -326,11 +326,11 @@ def slice(df: AnyDensity, *, x: Optional[int] = None, y: Optional[int] = None, z
     def slice():
         tree = df.AST.build()
         if x:
-            tree = vt.slice(input=tree, axis="x", coordinate=x)
+            tree = dft.slice(input=tree, axis="x", coordinate=x)
         if y:
-            tree = vt.slice(input=tree, axis="y", coordinate=y)
+            tree = dft.slice(input=tree, axis="y", coordinate=y)
         if z:
-            tree = vt.slice(input=tree, axis="z", coordinate=z)
+            tree = dft.slice(input=tree, axis="z", coordinate=z)
         return Density(tree)
 
 
@@ -349,7 +349,7 @@ def domain_shift(df: AnyDensity, *, dx: AnyDensity = 0, dy: AnyDensity = 0, dz: 
         if all(o.build() == Density(0).build() for o in (dx, dy, dz)):
             return df
         return Density(
-            vt.domain_warp(
+            dft.domain_warp(
                 input=df.build(),
                 offset_x=dx.build() if not (dx.build() == Density(0).build()) else None,
                 offset_y=dy.build() if not (dy.build() == Density(0).build()) else None,
@@ -372,7 +372,7 @@ def domain_pin(df: AnyDensity, *, x: AnyDensity = ..., y: AnyDensity = ..., z: A
     **NOTE:** Caching inside of `domain_shift` does not work, because it uses
     an isolated evaluation context that bypasses caches.
     """
-    if all(a is None or isinstance(a.build(), vt.constant) for a in (x, y, z)):
+    if all(a is None or isinstance(a.build(), dft.constant) for a in (x, y, z)):
         return slice(
             df,
             x=x.build().value if x is not ... else None,

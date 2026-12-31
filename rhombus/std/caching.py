@@ -14,7 +14,7 @@ from typing import Literal, Callable, Iterable
 import warnings
 
 from rhombus.core.data.density_function import DensityFunction
-from rhombus.library.vanilla import types as vt, legacy_types as lt
+from rhombus.library.vanilla import density_function_types as dft
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus import engine
@@ -31,10 +31,10 @@ def cache(df: AnyDensity) -> Density:
     """
     @implementation(until=118)
     def cache():
-        return Density.partitioned(vt.cache(df.build()))
+        return Density.partitioned(dft.cache(df.build()))
     @implementation
     def cache():
-        return Density(vt.cache(df.build()))
+        return Density(dft.cache(df.build()))
 
 
 @macro
@@ -64,7 +64,7 @@ def cache_2d(df: AnyDensity) -> Density:
     """
     @implementation(until=118)
     def cache_2d():
-        return Density.partitioned(lt.cache_2d(df.build()))
+        return Density.partitioned(dft.cache_2d(df.build()))
 
     @implementation
     def cache_2d():
@@ -72,7 +72,7 @@ def cache_2d(df: AnyDensity) -> Density:
             "In datapack versions 118 and above 'cache_2d' is no longer available. "
             "Falling back to 'cache' (exact for 2D functions, but does not cache across Y for 3D functions)."
         )
-        return Density(vt.cache(df.build()))
+        return Density(dft.cache(df.build()))
 
 
 @macro
@@ -98,7 +98,7 @@ def flat_cache(df: AnyDensity) -> Density:
     """
     @implementation(until=118)
     def flat_cache():
-        return Density.partitioned(lt.flat_cache(df.build()))
+        return Density.partitioned(dft.flat_cache(df.build()))
 
     @implementation
     def flat_cache():
@@ -106,7 +106,7 @@ def flat_cache(df: AnyDensity) -> Density:
             "In datapack versions 118 and above 'flat_cache' is no longer available. "
             "Falling back to 'cache' (4x4 quart quantization and Y=0 flattening are not applied)."
         )
-        return Density(vt.cache(df.build()))
+        return Density(dft.cache(df.build()))
 
 
 @macro
@@ -134,11 +134,11 @@ def cache_all_in_cell(df: AnyDensity) -> Density:
     """
     @implementation(until=118)
     def cache_all_in_cell():
-        return Density.partitioned(lt.cache_all_in_cell(df.build()))
+        return Density.partitioned(dft.cache_all_in_cell(df.build()))
 
     @implementation
     def cache_all_in_cell():
-        return Density(vt.cache(df.build()))
+        return Density(dft.cache(df.build()))
 
 
 @macro
@@ -183,7 +183,7 @@ def upscale(
         if any(mode != "interpolate_linear" for mode in (x_mode, y_mode, z_mode)):
             warnings.warn("In datapack versions before 125 the interpolation mode cannot be set. A procedure identical to the 'interpolate_linear' mode will be used instead.")
         warnings.warn("In datapack versions before 118 the interpolation cell size is derived from the noise settings. Passed cell size parameters will not take effect.")
-        return Density.partitioned(lt.interpolated(df.build())) # this should not be cached because it worsens performance
+        return Density.partitioned(dft.interpolated(df.build())) # this should not be cached because it worsens performance
     
     @implementation(until=125)
     def interpolated():
@@ -191,15 +191,15 @@ def upscale(
             warnings.warn("In datapack versions before 125 the interpolation mode cannot be set. A procedure identical to the 'interpolate_linear' mode will be used instead.")
         if x_cell_size != z_cell_size:
             raise ValueError("In datapack versions before 125 the cell sizes for the X and Z axes must be identical.")
-        return Density.partitioned(lt.interpolated(df.build(), cell_size_xz=x_cell_size, cell_size_y=y_cell_size)) # this should not be cached because it worsens performance
+        return Density.partitioned(dft.interpolated(df.build(), cell_size_xz=x_cell_size, cell_size_y=y_cell_size)) # this should not be cached because it worsens performance
     
     @implementation
     def upscale():
-        return Density(vt.upscale(
+        return Density(dft.upscale(
             df.build(),
-            x=vt.AxisScaling(x_mode, x_cell_size),
-            y=vt.AxisScaling(y_mode, y_cell_size),
-            z=vt.AxisScaling(z_mode, z_cell_size),
+            x=dft.AxisScaling(x_mode, x_cell_size),
+            y=dft.AxisScaling(y_mode, y_cell_size),
+            z=dft.AxisScaling(z_mode, z_cell_size),
         ))
 
 

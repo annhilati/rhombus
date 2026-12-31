@@ -1,5 +1,5 @@
 from rhombus import Density
-from rhombus.library.vanilla import types
+from rhombus.library.vanilla import density_function_types
 from rhombus.runtime import rho
 from rhombus import engine
 
@@ -10,14 +10,14 @@ import beet.contrib.worldgen as worldgen
 def test_partitioning():
 
     assert Density.partitioned(1.0).build() == (
-        types.Reference(
+        density_function_types.Reference(
             engine.IDENTIFIER_PREAMBLE + "d0ff5974b6aa52cf562bea5921840c03",
-            definition=types.constant(value=1.0),
+            definition=density_function_types.constant(value=1.0),
         )
     )
 
     assert (Density(1.0).named("test")).build() == (
-        types.Reference("minecraft:test", definition=types.constant(value=1.0))
+        density_function_types.Reference("minecraft:test", definition=density_function_types.constant(value=1.0))
     )
 
     with beet.DataPack(path="test_pack_hfcbsjfi4") as dp:
@@ -37,16 +37,16 @@ def test_partitioning():
 def test_unify_values():
 
     # int
-    assert Density(1).AST == Density(types.constant(1.0)).AST
+    assert Density(1).AST == Density(density_function_types.constant(1.0)).AST
 
     # float
-    assert Density(4.5).AST == Density(types.constant(4.5)).AST
+    assert Density(4.5).AST == Density(density_function_types.constant(4.5)).AST
 
     # str
-    assert Density("test:reference").AST == Density(types.Reference("test:reference")).AST
+    assert Density("test:reference").AST == Density(density_function_types.Reference("test:reference")).AST
 
     # DensityFunction
-    assert Density(types.constant(1.0)).AST == Density(types.constant(1.0)).AST
+    assert Density(density_function_types.constant(1.0)).AST == Density(density_function_types.constant(1.0)).AST
 
 
 def test_named_repr():

@@ -1,6 +1,6 @@
 from rhombus import *
-from rhombus.library.vanilla import types
-from rhombus.library.vanilla.types import range_choice
+from rhombus.library.vanilla import density_function_types
+from rhombus.library.vanilla.density_function_types import range_choice
 from rhombus.std.conditional import when
 
 EPS = 1e-7
@@ -36,6 +36,6 @@ def test_alternatives():
         "minecraft:in",
         -1.0,
         -1.0 + EPS,
-        types.constant(1.0),
-        range_choice("minecraft:in", 1.0, 1.0 + EPS, types.constant(-1.0), types.constant(0.0)),
+        density_function_types.constant(1.0),
+        range_choice("minecraft:in", 1.0, 1.0 + EPS, density_function_types.constant(-1.0), density_function_types.constant(0.0)),
     )

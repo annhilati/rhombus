@@ -42,7 +42,7 @@ import builtins as py_builtins
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
 from rhombus.std import caching
-from rhombus.library.vanilla import types as vt
+from rhombus.library.vanilla import density_function_types as dft
 
 
 # ======// Constants //==========================================================================//
@@ -54,10 +54,10 @@ Infinity = macro(lambda: Density(1) / 0, repr=lambda n: "Infinity")()
 def _nan() -> Density:
     @implementation(until=111)
     def legacy():
-        return Density(vt.mul(vt.constant(0.0), vt.reciprocal(vt.constant(0.0))))
+        return Density(dft.mul(dft.constant(0.0), dft.reciprocal(dft.constant(0.0))))
     @implementation
     def modern():
-        return Density(vt.sqrt(vt.constant(-1)))
+        return Density(dft.sqrt(dft.constant(-1)))
 
 NaN = _nan()
 """Density equivalent to Java's `Float.NaN`.
@@ -91,10 +91,10 @@ def sum(*dfs: AnyDensity) -> Density:
         return dfs[0]
 
     it = iter(dfs)
-    result = vt.add(next(it).build(), next(it).build())
+    result = dft.add(next(it).build(), next(it).build())
 
     for x in it:
-        result = vt.add(result, x.build())
+        result = dft.add(result, x.build())
 
     return Density(result)
 
@@ -108,10 +108,10 @@ def prod(*dfs: AnyDensity) -> Density:
         return dfs[0]
 
     it = iter(dfs)
-    result = vt.mul(next(it).build(), next(it).build())
+    result = dft.mul(next(it).build(), next(it).build())
 
     for x in it:
-        result = vt.mul(result, x.build())
+        result = dft.mul(result, x.build())
 
     return Density(result)
 
@@ -127,10 +127,10 @@ def sub(minuend: AnyDensity, subtrahend: AnyDensity) -> Density:
     """Caluclates the difference of two arguments."""
     @implementation(until=111)
     def sub():
-        return Density(vt.add(minuend.build(), vt.mul(-1, subtrahend.build())))
+        return Density(dft.add(minuend.build(), dft.mul(-1, subtrahend.build())))
     @implementation
     def sub():
-        return Density(vt.sub(minuend.build(), subtrahend.build()))
+        return Density(dft.sub(minuend.build(), subtrahend.build()))
 
 
 @macro(repr=lambda n: f"({' * '.join(repr(a) for a in n.args)})" if n.args else "0")
@@ -144,33 +144,33 @@ def div(dividend: AnyDensity, divisor: AnyDensity) -> Density:
     """Calculates the quotient of two arguments."""
     @implementation(until=111)
     def div():
-        if isinstance(divisor_build := divisor.build(), vt.constant):
+        if isinstance(divisor_build := divisor.build(), dft.constant):
             return dividend * Density(1 / divisor_build.value)
-        if isinstance(dividend_build := dividend.build(), vt.constant) and dividend_build.value == 1:
-            return Density(vt.reciprocal(divisor_build))
-        return Density(vt.mul(dividend.build(), vt.reciprocal(divisor.build())))
+        if isinstance(dividend_build := dividend.build(), dft.constant) and dividend_build.value == 1:
+            return Density(dft.reciprocal(divisor_build))
+        return Density(dft.mul(dividend.build(), dft.reciprocal(divisor.build())))
     @implementation
     def div():
-        if isinstance(dividend_build := dividend.build(), vt.constant) and dividend_build.value == 1:
-            return Density(vt.reciprocal(divisor.build()))
-        return Density(vt.div(dividend.build(), divisor.build()))
+        if isinstance(dividend_build := dividend.build(), dft.constant) and dividend_build.value == 1:
+            return Density(dft.reciprocal(divisor.build()))
+        return Density(dft.div(dividend.build(), divisor.build()))
 
 
 @macro
 def reciprocal(df: AnyDensity) -> Density:
     """Returns the reciprocal value of the input."""
-    return Density(vt.reciprocal(df.build()))
+    return Density(dft.reciprocal(df.build()))
 
 
 @macro
 def squeeze(df: AnyDensity) -> Density:
-    return Density(vt.squeeze(df.build()))
+    return Density(dft.squeeze(df.build()))
 
 
 @macro
 def abs(df: AnyDensity) -> Density:
     """Returns the absolute value of the input."""
-    return Density(vt.abs(df.build()))
+    return Density(dft.abs(df.build()))
 
 
 @macro(repr=lambda n: f"- {n.args[0] if len(n.args) > 0 else n.kwargs["df"]!r}")
@@ -182,7 +182,7 @@ def neg(df: AnyDensity) -> Density:
     
     @implementation
     def neg():
-        return Density(vt.negate(df.build()))
+        return Density(dft.negate(df.build()))
 
 
 @macro(repr=lambda n: f"({n.args[0] if len(n.args) > 0 else n.kwargs["base"]!r} ** {n.args[1] if len(n.args) > 1 else n.kwargs["exponent"]!r})")
@@ -194,28 +194,28 @@ def pow(base: AnyDensity, exponent: AnyDensity) -> Density:
     @implementation(until=113)
     def pow():
         built_exponent = exponent.build()
-        if not isinstance(built_exponent, vt.constant):
+        if not isinstance(built_exponent, dft.constant):
             raise ValueError("Can only raise to integer powers in datapack versions below 113")
         if 0 <= py_builtins.abs(built_exponent.value) <= 3:
             result = {
-                0: Density(vt.constant(1)),
+                0: Density(dft.constant(1)),
                 1: base,
-                2: Density(vt.square(base.build())),
-                3: Density(vt.cube(base.build()))
+                2: Density(dft.square(base.build())),
+                3: Density(dft.cube(base.build()))
             }[py_builtins.int(built_exponent.value)]
         else:
             result = base
             for _ in range(py_builtins.abs(built_exponent.value) - 1):
-                result = Density(vt.mul(result.build(), base.build()))
+                result = Density(dft.mul(result.build(), base.build()))
         if built_exponent.value < 0:
-            result = Density(vt.reciprocal(result.build()))
+            result = Density(dft.reciprocal(result.build()))
         return result
     
     @implementation
     def pow():
         if exponent.AST == Density(0.5).AST:
-            return Density(vt.sqrt(base.build()))
-        return Density(vt.pow(base.build(), exponent.build()))
+            return Density(dft.sqrt(base.build()))
+        return Density(dft.pow(base.build(), exponent.build()))
 
 
 @macro
@@ -227,7 +227,7 @@ def sqrt(df: AnyDensity) -> Density:
     """
     @implementation(since=113)
     def sqrt():
-        return Density(vt.sqrt(df.build()))
+        return Density(dft.sqrt(df.build()))
 
 
 @macro
@@ -240,8 +240,8 @@ def log(df: AnyDensity, *, base: AnyDensity = e) -> Density:
     @implementation(since=113)
     def log():
         if base.AST == Density(e).AST:
-            return Density(vt.log(df.build()))
-        return Density(vt.log(df.build())) / Density(vt.log(base.build()))
+            return Density(dft.log(df.build()))
+        return Density(dft.log(df.build())) / Density(dft.log(base.build()))
 
 
 @macro
@@ -254,7 +254,7 @@ def lerp(first: AnyDensity, second: AnyDensity, alpha: AnyDensity) -> Density:
         return first + alpha * (second - first)
     @implementation
     def lerp():
-        return Density(vt.lerp(alpha=alpha.build(), first=first.build(), second=second.build()))
+        return Density(dft.lerp(alpha=alpha.build(), first=first.build(), second=second.build()))
 
 
 @macro
@@ -273,9 +273,9 @@ def clamp(df: AnyDensity, min: AnyDensity, max: AnyDensity) -> Density:
     """Limits the values of the input to the range `[min, max]`."""
     built_min = min.build()
     built_max = max.build()
-    if isinstance(built_min, vt.constant) and isinstance(built_max, vt.constant):
-        return Density(vt.clamp(df.build(), built_min.value, built_max.value))
-    return Density(vt.max(max.build(), vt.min(min.build(), df.build())))
+    if isinstance(built_min, dft.constant) and isinstance(built_max, dft.constant):
+        return Density(dft.clamp(df.build(), built_min.value, built_max.value))
+    return Density(dft.max(max.build(), dft.min(min.build(), df.build())))
 
 
 @macro
@@ -287,10 +287,10 @@ def min(*dfs: AnyDensity) -> Density:
         return dfs[0]
 
     it = iter(dfs)
-    result = vt.min(next(it).build(), next(it).build())
+    result = dft.min(next(it).build(), next(it).build())
 
     for x in it:
-        result = vt.min(result, x.build())
+        result = dft.min(result, x.build())
 
     return Density(result)
 
@@ -304,10 +304,10 @@ def max(*dfs: AnyDensity) -> Density:
         return dfs[0]
 
     it = iter(dfs)
-    result = vt.max(next(it).build(), next(it).build())
+    result = dft.max(next(it).build(), next(it).build())
 
     for x in it:
-        result = vt.max(result, x.build())
+        result = dft.max(result, x.build())
 
     return Density(result)
 
@@ -403,7 +403,7 @@ def round(df: AnyDensity, decimals: int = 0) -> Density:
     
     @implementation
     def round():
-        return Density(vt.round(df.build(), 10**-decimals))
+        return Density(dft.round(df.build(), 10**-decimals))
 
 
 @macro
@@ -417,7 +417,7 @@ def floor(df: AnyDensity, decimals: int = 0) -> Density:
     
     @implementation
     def floor():
-        return Density(vt.floor(df.build(), 10**-decimals))
+        return Density(dft.floor(df.build(), 10**-decimals))
 
 
 @macro
@@ -431,7 +431,7 @@ def ceil(df: AnyDensity, decimals: int = 0) -> Density:
     
     @implementation
     def ceil():
-        return Density(vt.ceil(df.build(), 10**-decimals))
+        return Density(dft.ceil(df.build(), 10**-decimals))
 
 
 @macro
@@ -439,7 +439,7 @@ def truncate(df: AnyDensity, decimals: int = 0) -> Density:
     """Truncates (rounding towards zero) the input to the nearest integer or a given decimal place."""
     @implementation(since=111)
     def truncate():
-        return Density(vt.truncate(df.build(), 10**-decimals))
+        return Density(dft.truncate(df.build(), 10**-decimals))
 
 
 @macro(repr=lambda n: f"({n.args[0] if len(n.args) > 0 else n.kwargs["dividend"]!r} // {n.args[1] if len(n.args) > 1 else n.kwargs["divisor"]!r})")
@@ -475,7 +475,7 @@ def sign(df: AnyDensity) -> Density:
         
     @implementation
     def sign():
-        return Density(vt.sign(df.build()))
+        return Density(dft.sign(df.build()))
 
 
 @macro
@@ -522,13 +522,13 @@ def spline(input: AnyDensity, points: list[tuple[float, AnyDensity, float]]) -> 
         location, value, derivative = p
         value_build = value.build()
         
-        if isinstance(value_build, vt.spline):
+        if isinstance(value_build, dft.spline):
             value_build = value_build.spline
             
-        return vt.SplinePoint(location, value_build, derivative)
+        return dft.SplinePoint(location, value_build, derivative)
 
     ast_points = [convert_point(p) for p in points]
-    return Density(vt.spline(vt.SplineConfig(input.build(), ast_points)))
+    return Density(dft.spline(dft.SplineConfig(input.build(), ast_points)))
 
 
 @macro

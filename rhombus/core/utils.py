@@ -66,9 +66,6 @@ type DataclassInstance = object
 
 
 def check_type(value: Any, annotation: Annotation) -> bool:
-    
-    if value is None:
-        return True
     if annotation is typing.Any:
         return True
 
@@ -79,6 +76,9 @@ def check_type(value: Any, annotation: Annotation) -> bool:
         
     origin = typing.get_origin(annotation)
     args = typing.get_args(annotation)
+
+    if origin is typing.Annotated and args:
+        return check_type(value, args[0])
     
     # Union types (e.g. A | B or Union[A, B])
     if origin is typing.Union or type(annotation) is types.UnionType:

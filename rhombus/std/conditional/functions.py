@@ -2,7 +2,7 @@ __all__ = ["range_choice", "interval_select", "half_negative", "quarter_negative
 
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std.builtin.macros import macro, implementation
-from rhombus.library.vanilla import types as vt
+from rhombus.library.vanilla import density_function_types as dft
 
 
 @macro
@@ -26,7 +26,7 @@ def range_choice(
     ---
     [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#range_choice)
     """
-    return vt.range_choice(
+    return dft.range_choice(
         input=input.build(),
         min_inclusive=min_inclusive,
         max_exclusive=max_exclusive,
@@ -56,21 +56,21 @@ def interval_select(
     def backwards_compat():
         result = functions[-1].build()
         for i in range(len(thresholds) - 1, -1, -1):
-            result = vt.range_choice(input.build(), -vt.literal_number_limit, thresholds[i], functions[i].build(), result)
+            result = dft.range_choice(input.build(), -dft.literal_number_limit, thresholds[i], functions[i].build(), result)
         return result
 
     @implementation()
     def interval_select():
-        return vt.interval_select(
+        return dft.interval_select(
             input.build(), thresholds, [function.build() for function in functions]
         )
 
 @macro
 def half_negative(input: AnyDensity):
     """Returns half of the input if it is negative and the input itself otherwise."""
-    return Density(vt.half_negative(input.build()))
+    return Density(dft.half_negative(input.build()))
 
 @macro
 def quarter_negative(input: AnyDensity):
     """Returns a quarter of the input if it is negative and the input itself otherwise."""
-    return Density(vt.quarter_negative(input.build()))
+    return Density(dft.quarter_negative(input.build()))

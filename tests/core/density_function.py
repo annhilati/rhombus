@@ -4,7 +4,7 @@ import beet
 import beet.contrib.worldgen as worldgen
 
 from rhombus.core import DensityFunction, constant, Reference, Unknown
-from rhombus.library.vanilla import types as vt
+from rhombus.library.vanilla import density_function_types as dft
 from rhombus.std.noise import Noise
 
 from rhombus import rho
@@ -78,7 +78,7 @@ def test_deserialize_noise_types():
     df = DensityFunction.deserialize_toplevel(
         {"type": "minecraft:noise", "noise": "minecraft:cave_cheese", "xz_scale": 1.0, "y_scale": 2.0}
     )
-    assert isinstance(df, vt.noise)
+    assert isinstance(df, dft.noise)
     assert df.noise == Noise.refer("minecraft:cave_cheese").build()
     assert df.xz_scale == 1.0
     assert df.y_scale == 2.0
@@ -86,5 +86,5 @@ def test_deserialize_noise_types():
     df_shift = DensityFunction.deserialize_toplevel(
         {"type": "minecraft:shift", "noise": "minecraft:cave_cheese"}
     )
-    assert isinstance(df_shift, vt.shift)
+    assert isinstance(df_shift, dft.shift)
     assert df_shift.noise == Noise.refer("minecraft:cave_cheese").build()

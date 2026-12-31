@@ -1,69 +1,10 @@
-from typing import ClassVar, Literal, Optional
+from typing import ClassVar, Literal
 
-from rhombus.core.data import DatapackNode, DensityFunction, CodecStruct, field, serialize_any_inline
-from rhombus.core.utils import JSONDict
-from rhombus.library.vanilla.types import NoiseDefinition, VerticalAnchor
-
-
-class BlockState(CodecStruct):
-
-    def __post_init__(self):
-        self.id = "minecraft:" + self.id if ":" not in self.id else self.id
-
-    id: str
-    properties: Optional[JSONDict] = None
+from rhombus.core.data import DatapackNode, field, serialize_any_inline
+from rhombus.library.vanilla.common import VerticalAnchor
+from rhombus.library.vanilla.density_function_types import NoiseDefinition
 
 
-# NOTE: Some fields changed and conditions got added during the snapshots of datapack version 8. They are not present.
-# NOTE: The noise_gradient material condition is also not present since it only existed for 5 snapshots.
-
-class MaterialRule(DatapackNode, versions=(8, ...)):
-    type: ClassVar[str] # id or type? 
-
-    def serialize_toplevel(self):
-        return {
-            "type": self.type,
-            **{k: serialize_any_inline(v) for k, v in self.fields.items()}
-        }
-
-
-    # TODO: Deserialization       
-  
-    
-class badlands(MaterialRule):
-    type: ClassVar[str] = "minecraft:badlands"
-    
-    
-class block(MaterialRule):
-    type: ClassVar[str] = "minecraft:block"
-    result_state: BlockState
-    
-    
-class ore_vein(MaterialRule, versions=(118, ...)):
-    type: ClassVar[str] = "minecraft:ore_vein"
-    ore_block: BlockState
-    raw_ore_block: BlockState
-    filler_block: BlockState
-    raw_ore_chance: float = field(validate=lambda x: 0 <= x <= 1)
-    density: DensityFunction
-    richness: DensityFunction
-    filler_gap: DensityFunction
-    
-    
-class condition(MaterialRule):
-    type: ClassVar[str] = "minecraft:condition"
-    if_true: MaterialCondition
-    then_run: MaterialRule
-    
-    
-class sequence(MaterialRule):
-    type: ClassVar[str] = "minecraft:sequence"
-    sequence: list[MaterialRule]
-    
-    
-# ======// Conditions //=========================================================================//
-    
-    
 class MaterialCondition(DatapackNode, versions=(8, ...)):
     type: ClassVar[str]
 

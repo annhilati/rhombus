@@ -300,7 +300,14 @@ def warn_if_unrewritten_beet_plugin() -> None:
     if "beet" not in sys.modules or any(m in sys.modules for m in ("pytest", "unittest")):
         return
 
-    for frame_info in inspect.stack():
+    stack = inspect.stack()
+    if not any(
+        (name := fi.frame.f_globals.get("__name__", "")) == "beet" or name.startswith("beet.")
+        for fi in stack
+    ):
+        return
+
+    for frame_info in stack:
         f_globals = frame_info.frame.f_globals
         mod_name = f_globals.get("__name__", "")
         if mod_name == "__main__" or mod_name == "rhombus" or mod_name.startswith("rhombus."):

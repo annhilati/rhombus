@@ -37,6 +37,14 @@ class SymbolicRuntime:
     ) -> tuple[tuple[Any, ...], str | None, Any]:
         __tracebackhide__ = True
         if isinstance(cond, SymbolicCondition):
+            if hasattr(cond, "__sym_if_block__"):
+                return cond.__sym_if_block__(
+                    true_fn,
+                    false_fn,
+                    *args,
+                    has_mutation=has_mutation,
+                    cont_fn=cont_fn,
+                )
             if has_mutation:
                 raise TypeError(
                     "In-place attribute or subscript assignments inside a Condition-dependent 'if' statement are not supported."

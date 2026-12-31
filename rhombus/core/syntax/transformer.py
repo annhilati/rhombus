@@ -297,11 +297,13 @@ class ConditionalTransformer(ast.NodeTransformer):
 
         assigned_names = sorted(finder.names)
         if (
-            not assigned_names
-            and not finder.has_return
-            and not finder.has_break
-            and not finder.has_continue
-            and not finder.has_mutation
+            isinstance(node.test, ast.Compare)
+            and len(node.test.ops) == 1
+            and isinstance(node.test.ops[0], ast.Eq)
+            and isinstance(node.test.left, ast.Name)
+            and node.test.left.id == "__name__"
+            and isinstance(node.test.comparators[0], ast.Constant)
+            and node.test.comparators[0].value == "__main__"
         ):
             return node
 

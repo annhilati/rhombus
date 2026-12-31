@@ -8,12 +8,12 @@ from rhombus.core.data.density_function import DensityFunction
 from rhombus.core.syntax import SymbolicCondition
 from rhombus.std.builtin.density import Density, AnyDensity
 from rhombus.std import caching
-from rhombus.library.vanilla import types as vt
+from rhombus.library.vanilla import density_function_types as dft
 
 from rhombus.std.conditional.functions import range_choice, interval_select
 
 EPSILON = 1e-7
-OMEGA = vt.literal_number_limit
+OMEGA = dft.literal_number_limit
 
 class Relation(str, enum.Enum):
     EQUALS = "=="

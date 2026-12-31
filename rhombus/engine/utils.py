@@ -6,7 +6,7 @@ import hashlib
 
 from rhombus.core.data import DensityFunction, Reference
 from rhombus.core.utils import JSONDict, JSON_hash
-from rhombus.library.vanilla import types as vt, legacy_types as lt
+from rhombus.library.vanilla import density_function_types as dft
 from rhombus import runtime
 
 
@@ -59,7 +59,7 @@ def generate_identifier(data: JSONDict) -> str:
     return IDENTIFIER_PREAMBLE + identifier
 
 
-def _is_expensive_noise(n: vt.noise | lt.shifted_noise) -> bool:
+def _is_expensive_noise(n: dft.noise | dft.shifted_noise) -> bool:
     if n.noise.is_reference:
         return True
     if n.noise.amplitude_modifiers:
@@ -67,15 +67,15 @@ def _is_expensive_noise(n: vt.noise | lt.shifted_noise) -> bool:
     return (n.noise.octave_count or 0) >= 1
 
 
-TRUE_CACHES: list[type[DensityFunction]] = [vt.cache, lt.cache_2d, lt.cache_all_in_cell, lt.flat_cache] # TODO: Make these environment variables and populate by extensions?
-CACHE_LIKES: list[type[DensityFunction]] = [lt.interpolated, vt.upscale]
+TRUE_CACHES: list[type[DensityFunction]] = [dft.cache, dft.cache_2d, dft.cache_all_in_cell, dft.flat_cache] # TODO: Make these environment variables and populate by extensions?
+CACHE_LIKES: list[type[DensityFunction]] = [dft.interpolated, dft.upscale]
 EXPENSIVE_NODES: dict[type[DensityFunction], Callable[[DensityFunction], bool]] = { # NOTE: The functions return True when the nodes should be cached
-    vt.noise: _is_expensive_noise,
-    lt.shifted_noise: _is_expensive_noise,
-    vt.old_blended_noise: lambda n: n.xz_scale != 0 and n.y_scale != 0
+    dft.noise: _is_expensive_noise,
+    dft.shifted_noise: _is_expensive_noise,
+    dft.old_blended_noise: lambda n: n.xz_scale != 0 and n.y_scale != 0
 }
 DONT_CACHE_INSIDE: dict[type[DensityFunction], Callable[[DensityFunction], Collection[str]]] = {  # NOTE: The functions return what fields to not cache
-    vt.domain_warp: lambda n: ["input"],
+    dft.domain_warp: lambda n: ["input"],
 }
 
 

@@ -2,7 +2,7 @@ import pytest
 from rhombus import rho
 from rhombus.std.builtin.density import Density
 from rhombus.std.builtin.macros import macro, implementation
-import rhombus.library.vanilla.types as vt
+import rhombus.library.vanilla.density_function_types as dft
 
 
 EPS = 1e-7
@@ -15,12 +15,12 @@ def test_ternary_operator():
     rho.set_version(minecraft="1.21")
     res_new = my_ternary().build()
     # interval_select is only active >= 104.0 which is not reached by minecraft="1.21"
-    # assert isinstance(res_new, vt.interval_select)
-    assert isinstance(res_new, (vt.interval_select, vt.range_choice))
+    # assert isinstance(res_new, dft.interval_select)
+    assert isinstance(res_new, (dft.interval_select, dft.range_choice))
     
     rho.set_version(minecraft="1.18")
     res_old = my_ternary().build()
-    assert isinstance(res_old, vt.range_choice)
+    assert isinstance(res_old, dft.range_choice)
 
 
 def test_if_elif_else_blocks():
@@ -36,13 +36,13 @@ def test_if_elif_else_blocks():
 
     rho.set_version(minecraft="1.21")
     res_new = my_blocks().build()
-    assert isinstance(res_new, vt.range_choice)
-    assert isinstance(res_new.when_out_of_range, (vt.interval_select, vt.range_choice))
+    assert isinstance(res_new, dft.range_choice)
+    assert isinstance(res_new.when_out_of_range, (dft.interval_select, dft.range_choice))
     
     rho.set_version(minecraft="1.18")
     res_old = my_blocks().build()
-    assert isinstance(res_old, vt.range_choice)
-    assert isinstance(res_old.when_out_of_range, vt.range_choice)
+    assert isinstance(res_old, dft.range_choice)
+    assert isinstance(res_old.when_out_of_range, dft.range_choice)
 
 
 def test_early_exit():
@@ -68,10 +68,10 @@ def test_early_exit():
 
     rho.set_version(minecraft="1.21")
     res = my_early_exit().build()
-    assert isinstance(res, (vt.interval_select, vt.range_choice))
+    assert isinstance(res, (dft.interval_select, dft.range_choice))
 
     res2 = my_early_exit_with_work().build()
-    assert isinstance(res2, (vt.interval_select, vt.range_choice))
+    assert isinstance(res2, (dft.interval_select, dft.range_choice))
 
     with pytest.raises(TypeError, match="Early returns inside Condition-dependent if-statements"):
         my_incomplete_early_exit().build()
@@ -83,7 +83,7 @@ def test_in_standard_func():
 
     rho.set_version(minecraft="1.21")
     res = standard_func().build()
-    assert isinstance(res, (vt.interval_select, vt.range_choice))
+    assert isinstance(res, (dft.interval_select, dft.range_choice))
 
 
 def test_bool_conversion_raises():
@@ -134,10 +134,10 @@ else:
     mod = importlib.import_module("sample_terrain")
 
     rho.set_version(minecraft="1.21")
-    assert isinstance(mod.top_level_res.build(), (vt.interval_select, vt.range_choice))
-    assert isinstance(mod.ternary_res.build(), (vt.interval_select, vt.range_choice))
-    assert isinstance(mod.helper_fn(mod.d).build(), (vt.interval_select, vt.range_choice))
-    assert isinstance(mod.macro_fn(mod.d).build(), (vt.interval_select, vt.range_choice))
+    assert isinstance(mod.top_level_res.build(), (dft.interval_select, dft.range_choice))
+    assert isinstance(mod.ternary_res.build(), (dft.interval_select, dft.range_choice))
+    assert isinstance(mod.helper_fn(mod.d).build(), (dft.interval_select, dft.range_choice))
+    assert isinstance(mod.macro_fn(mod.d).build(), (dft.interval_select, dft.range_choice))
     assert mod.ran_main is False
     assert not any(name.startswith(("_dsl_if_branch", "_dsl_else_branch", "_dsl_vars", "_dsl_has_ret", "_dsl_ret", "if_branch", "else_branch")) for name in dir(mod))
 
@@ -191,7 +191,7 @@ def test_if_without_else():
         x = Density(1.0)
 
     rho.set_version(minecraft="1.21")
-    assert isinstance(x.build(), (vt.interval_select, vt.range_choice))
+    assert isinstance(x.build(), (dft.interval_select, dft.range_choice))
 
     # Uninitialized beforehand without else -> raises TypeError
     with pytest.raises(TypeError, match="initialized beforehand or assigned in all branches"):
@@ -233,7 +233,7 @@ def test_in_place_mutation_and_augassign():
     if d > 0:
         x += 2.0
     rho.set_version(minecraft="1.21")
-    assert isinstance(x.build(), (vt.interval_select, vt.range_choice))
+    assert isinstance(x.build(), (dft.interval_select, dft.range_choice))
 
     # Normal Python if with subscript/attribute mutation works
     data = {"k": 0}
