@@ -6,7 +6,7 @@ from rhombus.core.deferred import Deferred
 from rhombus.core.utils import JSONDict
 from rhombus.std.builtin.rhombus_object import RhombusObject
 
-from .types.rules import MaterialRule, Reference, sequence
+from .types.material_rule_types import MaterialRule, Reference, sequence
 
 
 type AnyMaterial = Material | MaterialRule | Deferred[MaterialRule] | str

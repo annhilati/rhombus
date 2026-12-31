@@ -3,7 +3,7 @@ from typing import ClassVar, Optional, Self
 from rhombus.core.data import CodecStruct, DensityFunction, TypedDatapackNode, field
 from rhombus.core.utils import JSONDict, JSONValue
 
-from rhombus_material.types.conditions import MaterialCondition
+from concepts.material.types.material_condition_types import MaterialCondition
 
 
 class BlockState(CodecStruct):
@@ -64,6 +64,7 @@ class sequence(MaterialRule):
     sequence: list[MaterialRule]
 
 
+# TODO: Some common abstraction for references would be awesome
 class Reference(MaterialRule):
     target: str
     definition: MaterialRule | None = None

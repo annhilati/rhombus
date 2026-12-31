@@ -3,8 +3,9 @@ import dataclasses
 import types
 
 from rhombus.core.syntax import SymbolicCondition
-from .types import conditions, rules
-from .types.rules import MaterialCondition
+from .types import material_rule_types
+from .types import material_condition_types
+from .types.material_rule_types import MaterialCondition
 from .material import AnyMaterial, Material
 
 
@@ -15,7 +16,7 @@ class Condition(SymbolicCondition):
         if false_val is ...:
             return self.then(true_val)
         return Material(
-            rules.sequence([self.then(true_val).build(), (~self).then(false_val).build()])
+            material_rule_types.sequence([self.then(true_val).build(), (~self).then(false_val).build()])
         )
 
     def __sym_and__(self, other_fn: Callable[[], Any]) -> Any:
@@ -64,11 +65,11 @@ class Condition(SymbolicCondition):
             return grouped
 
         for target, target_rules in _group_by_target(true_rules).values():
-            inner_true = target_rules[0] if len(target_rules) == 1 else rules.sequence(target_rules)
+            inner_true = target_rules[0] if len(target_rules) == 1 else material_rule_types.sequence(target_rules)
             target.run(self.then(inner_true))
 
         for target, target_rules in _group_by_target(false_rules).values():
-            inner_false = target_rules[0] if len(target_rules) == 1 else rules.sequence(target_rules)
+            inner_false = target_rules[0] if len(target_rules) == 1 else material_rule_types.sequence(target_rules)
             target.run((~self).then(inner_false))
 
         if t_flow == "return" and f_flow == "return":
@@ -145,7 +146,7 @@ class SimpleCondition(Condition):
     def then(self, material: Material | str) -> Material:
         material = Material(material)
         return Material(
-            rules.condition(if_true=self.condition, then_run=material.AST)
+            material_rule_types.condition(if_true=self.condition, then_run=material.AST)
         )
 
 
@@ -169,7 +170,7 @@ class OrCondition(Condition):
 
     def then(self, material: Material | str) -> Material:
         material = Material(material)
-        return Material(rules.sequence([c.then(material).AST for c in self.conditions]))
+        return Material(material_rule_types.sequence([c.then(material).AST for c in self.conditions]))
 
 
 @dataclasses.dataclass
@@ -182,8 +183,8 @@ class NotCondition(Condition):
 
         match self.condition:
             case SimpleCondition(c):
-                inner = c.invert if isinstance(c, conditions.Not) else conditions.Not(c)
-                return Material(rules.condition(if_true=inner, then_run=material.AST))
+                inner = c.invert if isinstance(c, material_condition_types.Not) else material_condition_types.Not(c)
+                return Material(material_rule_types.condition(if_true=inner, then_run=material.AST))
 
             case NotCondition(inner_cond):
                 return inner_cond.then(material)
