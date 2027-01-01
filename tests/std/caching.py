@@ -106,3 +106,72 @@ def test_legacy_caches_fallback_in_modern_versions():
             assert len(caught) == 2
     finally:
         rho.versions = prev_versions
+
+
+def test_optimize_caches_expensive_splines_only():
+    """Splines with >= 4 points are treated as expensive and cached when duplicated; 2-point splines are not."""
+    coord = Density("in").build()
+    small_spline = Density(dft.spline(dft.SplineConfig(
+        coordinate=coord,
+        points=[dft.SplinePoint(0.0, dft.constant(0.0), 0.0), dft.SplinePoint(1.0, dft.constant(1.0), 0.0)],
+    )))
+    large_spline = Density(dft.spline(dft.SplineConfig(
+        coordinate=coord,
+        points=[dft.SplinePoint(float(i), dft.constant(float(i)), 0.0) for i in range(4)],
+    )))
+
+    small_opt = caching.optimize(small_spline + small_spline).build()
+    assert isinstance(small_opt, dft.add)
+    assert isinstance(small_opt.left, dft.spline)
+
+    large_opt = caching.optimize(large_spline + large_spline).build()
+    assert isinstance(large_opt, dft.add)
+    assert isinstance(large_opt.left, dft.Reference)
+    assert isinstance(large_opt.left.definition, dft.cache)
+    assert isinstance(large_opt.left.definition.input, dft.spline)
+
+
+def test_optimize_traverses_spline_codec_structs():
+    """CodecStructs (SplineConfig/SplinePoint) propagate expensive coordinates, nested splines, and dynamic values."""
+    from rhombus import Noise, noise
+
+    n = noise(Noise(-9, [1.0])).build()
+
+    # 1. 2-point spline with expensive noise coordinate is recognized as expensive via CodecStruct traversal
+    noise_coord_spline = Density(dft.spline(dft.SplineConfig(
+        coordinate=n,
+        points=[dft.SplinePoint(0.0, dft.constant(0.0), 0.0), dft.SplinePoint(1.0, dft.constant(1.0), 0.0)],
+    )))
+    opt1 = caching.optimize(noise_coord_spline + noise_coord_spline).build()
+    assert isinstance(opt1, dft.add)
+    assert isinstance(opt1.left, dft.Reference)
+    assert isinstance(opt1.left.definition, dft.cache)
+
+    # 2. Nested 2x2 spline is always treated as expensive
+    inner = dft.SplineConfig(
+        coordinate=Density("in_inner").build(),
+        points=[dft.SplinePoint(0.0, dft.constant(0.0), 0.0), dft.SplinePoint(1.0, dft.constant(1.0), 0.0)],
+    )
+    nested_spline = Density(dft.spline(dft.SplineConfig(
+        coordinate=Density("in_outer").build(),
+        points=[dft.SplinePoint(0.0, inner, 0.0), dft.SplinePoint(1.0, inner, 0.0)],
+    )))
+    opt2 = caching.optimize(nested_spline + nested_spline).build()
+    assert isinstance(opt2, dft.add)
+    assert isinstance(opt2.left, dft.Reference)
+    assert isinstance(opt2.left.definition, dft.cache)
+
+    # 3. 2-point spline with dynamic DensityFunction point value is treated as expensive,
+    #    and inner duplicated expensive nodes inside CodecStructs are cached
+    dyn_spline = Density(dft.spline(dft.SplineConfig(
+        coordinate=dft.add(n, n),
+        points=[dft.SplinePoint(0.0, Density("dyn").build(), 0.0), dft.SplinePoint(1.0, dft.constant(1.0), 0.0)],
+    )))
+    opt3 = caching.optimize(dyn_spline + dyn_spline).build()
+    assert isinstance(opt3, dft.add)
+    assert isinstance(opt3.left, dft.Reference)
+    assert isinstance(opt3.left.definition, dft.cache)
+    inner_spline = opt3.left.definition.input
+    assert isinstance(inner_spline, dft.spline)
+    assert isinstance(inner_spline.spline.coordinate, dft.add)
+    assert isinstance(inner_spline.spline.coordinate.left, dft.Reference)

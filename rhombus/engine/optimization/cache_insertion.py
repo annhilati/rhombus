@@ -69,6 +69,18 @@ def _compute_subtree_stats(root: DensityFunction) -> dict[int, tuple[int, bool]]
             stats[obj_id] = res
             return res
 
+        if isinstance(value, DatapackNode):
+            # Traverse CodecStructs (e.g. SplineConfig, SplinePoint) without counting them as DensityFunction nodes
+            total_size = 0
+            has_expensive = False
+            for child in value.fields.values():
+                child_size, child_exp = compute(child)
+                total_size += child_size
+                has_expensive = has_expensive or child_exp
+            res = (total_size, has_expensive)
+            stats[obj_id] = res
+            return res
+
         if isinstance(value, dict):
             total_size = 0
             has_expensive = False
@@ -215,6 +227,19 @@ def insert_caches(
             else:
                 res = transformed
 
+            memo[memo_key] = res
+            return res
+
+        if isinstance(value, DatapackNode):
+            current_fields = value.fields
+            new_fields = {
+                fn: visit(fv, saved_evals, False, inside_no_cache)
+                for fn, fv in current_fields.items()
+            }
+            if any(new_fields[fn] is not fv for fn, fv in current_fields.items()):
+                res = dataclasses.replace(value, **new_fields)
+            else:
+                res = value
             memo[memo_key] = res
             return res
 

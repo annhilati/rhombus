@@ -1,3 +1,5 @@
+"""The **`multinoise`** module brings biome layout and region-dependent terrain features and material rules under one hood."""
+
 __all__ = ["MultiNoiseRegion", "MultiNoiseRouter", "fittest_marker"]
 
 import dataclasses
@@ -43,6 +45,7 @@ class MultiNoiseRegion:
         offset: float = 0.0,
         marker: Density = Density(0)
     ):
+        # Corresponds to net.minecraft.world.level.biome.Climate$ParameterPoint
         self.biome = "minecraft:" + biome if not ":" in biome else biome
         self.temperature = temperature if isinstance(temperature, tuple) else (temperature, temperature)
         self.humidity = humidity if isinstance(humidity, tuple) else (humidity, humidity)
@@ -51,6 +54,7 @@ class MultiNoiseRegion:
         self.weirdness = weirdness if isinstance(weirdness, tuple) else (weirdness, weirdness)
         self.depth = depth if isinstance(depth, tuple) else (depth, depth)
         self.offset = offset
+        
         self.marker = marker
 
 

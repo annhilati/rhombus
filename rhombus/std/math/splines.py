@@ -8,8 +8,46 @@ x-position, the second is the y-value and the third is the slope at that points.
 [Wikipedia](https://en.wikipedia.org/wiki/Cubic_Hermite_spline)
 """
 
+__all__ = ["spline", "sample_spline_points", "poly_spline_points", "spline_points_to_cubics"]
+
 from typing import Callable
 import numpy as np
+
+from rhombus.std.builtin.density import Density, AnyDensity
+from rhombus.std.builtin.macros import macro
+from rhombus.library.vanilla import density_function_types as dft
+
+
+@macro
+def spline(input: AnyDensity, points: list[tuple[float, AnyDensity, float]]) -> Density:
+    """Computes the value for a density function on a cubic spline.
+
+    The values of the points represent in order: `location`, `value` and `derivative`.
+
+    For values beyond the outermost spline points, the value of the nearest spline point is returned.
+
+    **NOTE:** If multiple spline points have the same location, for inputs less than the
+    location, values aproaching the first defined value will be returned. For
+    inputs equal to or greather than the location, values leaving the second
+    defined values will be returned. ("first" and "second" refer to the order of their
+    **definition** in `points`).
+
+    **TIP:** Refer to `math.splines` to see advanced functions for working with splines.
+    
+    ---
+    [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#spline) • [Wikipedia](https://en.wikipedia.org/wiki/Cubic_Hermite_spline)
+    """
+    def convert_point(p: tuple[float, AnyDensity, float]):
+        location, value, derivative = p
+        value_build = value.build()
+        
+        if isinstance(value_build, dft.spline):
+            value_build = value_build.spline
+            
+        return dft.SplinePoint(location, value_build, derivative)
+
+    ast_points = [convert_point(p) for p in points]
+    return Density(dft.spline(dft.SplineConfig(input.build(), ast_points)))
 
 
 def sample_spline_points(

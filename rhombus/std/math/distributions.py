@@ -16,7 +16,7 @@ from rhombus.std import math
 @macro
 def erf(argument: AnyDensity) -> Density:
     """Calculates the value of the input on the Gaussian error function."""
-    return math.spline(
+    return math.splines.spline(
         argument, math.splines.sample_spline_points(pymath.erf, (-2.5, 2.5), 5)
     )
 
@@ -58,7 +58,7 @@ def logistic(
 
         domain = (x_left, x_right)
 
-    return math.spline(
+    return math.splines.spline(
         argument,
         math.splines.sample_spline_points(func, domain, 7)
     )
@@ -81,7 +81,7 @@ def normalPDF(
         1 / (standard_deviation * pymath.sqrt(2 * pymath.pi))
         * pymath.exp(-0.5 * ((x - mean) / standard_deviation) ** 2)
     )
-    return math.spline(
+    return math.splines.spline(
         argument,
         math.splines.sample_spline_points(
             func, (mean - 3.5 * standard_deviation, mean + 3.5 * standard_deviation), 13
@@ -105,7 +105,7 @@ def normalCDF(
     func = lambda x: (
         0.5 * (1 + pymath.erf((x - mean) / (standard_deviation * pymath.sqrt(2))))
     )
-    return math.spline(
+    return math.splines.spline(
         argument,
         math.splines.sample_spline_points(
             func, (mean - 3.5 * standard_deviation, mean + 3.5 * standard_deviation), 13

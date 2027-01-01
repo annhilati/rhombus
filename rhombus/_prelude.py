@@ -22,8 +22,8 @@ from rhombus.std.math import (
     ceil,
     floor,
     sign,
-    spline,
 )
+from rhombus.std.math.splines import spline
 from rhombus.std.noise import (
     Noise, 
     noise,

@@ -67,7 +67,7 @@ class Noise(DatapackResourceConfig):
     base_octave: int
     amplitudes: list[float]
     base_amplitude: float = 1.0
-    normalize: bool | Literal["legacy"] = True 
+    normalize: bool | Literal["legacy"] = True
 
 
     def build(self) -> dft.NoiseDefinition:
@@ -94,8 +94,8 @@ class Noise(DatapackResourceConfig):
 
         Parameters:
             noise (Noise): The noise to sample.
-            xz_scale (float): Scales the X and Z coordinates before sampling.
-            y_scale (float): Scales the Y coordinate before sampling.
+            xz_scale (float): Scales the X and Z coordinates before sampling. Higher values let the noise's structures appear smaller.
+            y_scale (float): Scales the Y coordinate before sampling. Higher values let the noise's structures appear smaller.
                 A `y_scale` of `0` will result in the noise sampled at `Y=0` for all `Y` of the density function, meaning that it effectively is 2D.
             shift_x (density function): Shifts the X coordinate before sampling.
             shift_y (density function): Shifts the Y coordinate before sampling.
@@ -105,6 +105,36 @@ class Noise(DatapackResourceConfig):
         [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#noise)
         """
         return noise(self, xz_scale=xz_scale, y_scale=y_scale, shift_x=shift_x, shift_y=shift_y, shift_z=shift_z)
+    
+    
+    @classmethod
+    def scaled(
+        cls,
+        xz_scale: int,
+        y_scale: int,
+        amplitudes: list[float],
+        normalize: bool = True,
+        shift_x: AnyDensity = 0,
+        shift_y: AnyDensity = 0,
+        shift_z: AnyDensity = 0,
+    ) -> Density:
+        """"""
+        base_octave_f = -pymath.log(xz_scale, 2)
+        base_octave = pymath.floor(base_octave_f)
+        xz_modifier = 1 / (xz_scale / 2**-base_octave)
+        y_modifier = 1 / (y_scale / 2**-base_octave)
+        
+        return Noise(
+            base_octave=base_octave,
+            amplitudes=amplitudes,
+            normalize=normalize
+        ).sample(
+            xz_scale=xz_modifier,
+            y_scale=y_modifier,
+            shift_x=shift_x,
+            shift_y=shift_y,
+            shift_z=shift_z,
+        )
 
 
 @macro
@@ -236,8 +266,8 @@ def end_islands() -> Density:
         inner_slice = slice(inner, y=0)
             
         return math.max(inner_slice, end_outer_islands())
-    
-    
+
+
 @macro
 def weird_scaled_sampler(
     input: AnyDensity,
@@ -291,7 +321,7 @@ def random(
     key: str = ...
 ) -> Density:
     """Returns a random number.
-    
+
     **ATTENTION:** Every call to this function produces a new independent random number generator.
     To use the same random generator twice without using a transient variable, set the `key` parameter equally.
 
@@ -330,7 +360,7 @@ def cellular_noise(
     *,
     dim: Literal["xz", "xyz"] = "xz",
     mode: Literal["distance", "fast_edge_distance", "edge_distance", "value"] = "value",
-    jitter: float = 0.9,
+    jitter: float = 0.9, # TODO: Add jitter parameter for weach axis
     cell_value_mask: AnyDensity = random(-1, 1),
     normalize: bool = True,
     upscale_cell_size: int = 1,
@@ -398,7 +428,7 @@ def cellular_noise(
     base = coords_cached.map(lambda vc: Density.partitioned(sample_grid_cell((vc // scale) * scale, cell_xz, cell_y, cell_xz)))
 
     distances_sq: list[Density] = []
-    deltas: list[math.linalg.DensityVec2 | math.linalg.DensityVec3] = []
+    deltas: list[math.linalg.DensityVec2] | list[math.linalg.DensityVec3] = []
     cell_values: list[Density] = []
 
     if dim == "xz":

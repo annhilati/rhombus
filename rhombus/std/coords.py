@@ -325,11 +325,11 @@ def slice(df: AnyDensity, *, x: Optional[int] = None, y: Optional[int] = None, z
     @implementation(since=113)
     def slice():
         tree = df.AST.build()
-        if x:
+        if x is not None:
             tree = dft.slice(input=tree, axis="x", coordinate=x)
-        if y:
+        if y is not None:
             tree = dft.slice(input=tree, axis="y", coordinate=y)
-        if z:
+        if z is not None:
             tree = dft.slice(input=tree, axis="z", coordinate=z)
         return Density(tree)
 

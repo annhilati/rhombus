@@ -4,7 +4,7 @@ from typing import Callable, Collection
 import dataclasses
 import hashlib
 
-from rhombus.core.data import DensityFunction, Reference
+from rhombus.core.data import DensityFunction, Reference, constant
 from rhombus.core.utils import JSONDict, JSON_hash
 from rhombus.library.vanilla import density_function_types as dft
 from rhombus import runtime
@@ -59,24 +59,47 @@ def generate_identifier(data: JSONDict) -> str:
     return IDENTIFIER_PREAMBLE + identifier
 
 
-def _is_expensive_noise(n: dft.noise | dft.shifted_noise) -> bool:
-    if n.noise.is_reference:
+def _is_expensive_noise(n: dft.NoiseDefinition) -> bool:
+    if n.is_reference:
         return True
-    if n.noise.amplitude_modifiers:
-        return sum(1 for a in n.noise.amplitude_modifiers if a != 0) >= 1
-    return (n.noise.octave_count or 0) >= 1
+    if n.amplitude_modifiers:
+        return sum(1 for a in n.amplitude_modifiers if a != 0) >= 1
+    return (n.octave_count or 0) >= 1
 
 
-TRUE_CACHES: list[type[DensityFunction]] = [dft.cache, dft.cache_2d, dft.cache_all_in_cell, dft.flat_cache] # TODO: Make these environment variables and populate by extensions?
+def _is_expensive_spline(s: dft.SplineConfig, *, min_points: int = 4) -> bool:
+    for point in s.points:
+        if isinstance(point.value, dft.SplineConfig):
+            return True
+        if isinstance(point.value, DensityFunction) and not isinstance(point.value, constant):
+            return True
+    return len(s.points) >= min_points
+
+
+# TODO: Make these environment variables and populate by extensions?
+TRUE_CACHES: list[type[DensityFunction]] = [dft.cache, dft.cache_2d, dft.cache_all_in_cell, dft.flat_cache]
+"`DensityFunction` types that can reduce redundant calculations."
 CACHE_LIKES: list[type[DensityFunction]] = [dft.interpolated, dft.upscale]
-EXPENSIVE_NODES: dict[type[DensityFunction], Callable[[DensityFunction], bool]] = { # NOTE: The functions return True when the nodes should be cached
-    dft.noise: _is_expensive_noise,
-    dft.shifted_noise: _is_expensive_noise,
-    dft.old_blended_noise: lambda n: n.xz_scale != 0 and n.y_scale != 0
+"`DensityFunction` types that can reduce calculations, but not by caching."
+EXPENSIVE_NODES: dict[type[DensityFunction], Callable[[DensityFunction], bool]] = {
+    dft.noise: lambda n: _is_expensive_noise(n.noise),
+    dft.shifted_noise: lambda n: _is_expensive_noise(n.noise),
+    dft.shift: lambda n: _is_expensive_noise(n.noise),
+    dft.shift_a: lambda n: _is_expensive_noise(n.noise),
+    dft.shift_b: lambda n: _is_expensive_noise(n.noise),
+    dft.old_blended_noise: lambda n: n.xz_scale != 0 and n.y_scale != 0,
+    dft.end_outer_islands: lambda n: True,
+    dft.end_islands: lambda n: True,
+    dft.weird_scaled_sampler: lambda n: _is_expensive_noise(n.noise),
+    dft.spline: lambda n: _is_expensive_spline(n.spline),
+    dft.find_top_surface: lambda n: True, # check whether we should distinguish between using cache and upscale
 }
+"`DensityFunction` types that are especially expensive. Their associated function return `True` when a node should be cached."
 DONT_CACHE_INSIDE: dict[type[DensityFunction], Callable[[DensityFunction], Collection[str]]] = {  # NOTE: The functions return what fields to not cache
     dft.domain_warp: lambda n: ["input"],
 }
+"`DensityFunction` types in which certain fields should not be cached. Their associated function return a collection of the affected fields' names."
+
 
 
 def unwrap_nested_references(df: DensityFunction) -> DensityFunction:

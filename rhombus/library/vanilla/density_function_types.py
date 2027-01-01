@@ -279,8 +279,8 @@ class upscale(DensityFunction, versions=(125, ...)):
     
   
 # ======// Legacy Density Function Types //======================================================//
-    
-    
+
+
 class cache_2d(MappedDensityFunction, versions=(9, 118)):
     id: ClassVar[str] = "minecraft:cache_2d"
 

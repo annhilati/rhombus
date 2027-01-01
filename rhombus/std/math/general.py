@@ -33,10 +33,10 @@ __all__ = [
     "heaviside",
     "sign",
     "monus",
-    "spline",
     "smoothstep",
 ]
 
+from typing import overload
 import builtins as py_builtins
 
 from rhombus.std.builtin.density import Density, AnyDensity
@@ -385,61 +385,113 @@ def smin(
 # ======// Rounding //============================================================================//
 
 
-# TODO: Add a multiple parameter
+def _resolve_rounding_step(
+    decimals: int | None,
+    multiple: AnyDensity | None,
+) -> tuple[AnyDensity, bool]:
+    """Resolves either `decimals` or `multiple` into a step size and a unit-step flag."""
+    if decimals is not None and multiple is not None:
+        raise ValueError("Cannot specify both 'decimals' and 'multiple'.")
+    if multiple is not None:
+        is_unit = Density(multiple).AST == Density(1).AST
+        return multiple, is_unit
+    if decimals is not None and decimals != 0:
+        return 10 ** -decimals, False
+    return 1.0, True
+
+
+@overload
+def round(df: AnyDensity, *, decimals: int = 0) -> Density: ...
+@overload
+def round(df: AnyDensity, *, multiple: AnyDensity) -> Density: ...
 @macro
-def round(df: AnyDensity, decimals: int = 0) -> Density:
-    """Rounds the input to the nearest integer or a given decimal place."""
+def round(
+    df: AnyDensity,
+    *,
+    decimals: int | None = None,
+    multiple: AnyDensity | None = None,
+) -> Density:
+    """Rounds the input to the nearest integer, decimal place, or `multiple`."""
+    step, is_unit = _resolve_rounding_step(decimals, multiple)
+
     @implementation(until=111)
     def round():
-        if decimals:
-            return (
-                df * 10**decimals
-                + constant(1.5 * 2**52)
-                - constant(1.5 * 2**52)
-            ) / 10**decimals
-        return (
-            df + constant(1.5 * 2**52) - constant(1.5 * 2**52)
-        )
-    
+        if is_unit:
+            return df + constant(1.5 * 2**52) - constant(1.5 * 2**52)
+        return ((df / step) + constant(1.5 * 2**52) - constant(1.5 * 2**52)) * step
+
     @implementation
     def round():
-        return Density(dft.round(df.build(), 10**-decimals))
+        return Density(dft.round(df.build(), Density(step).build()))
 
 
+@overload
+def floor(df: AnyDensity, *, decimals: int = 0) -> Density: ...
+@overload
+def floor(df: AnyDensity, *, multiple: AnyDensity) -> Density: ...
 @macro
-def floor(df: AnyDensity, decimals: int = 0) -> Density:
-    """Rounds the input down to the nearest integer or a given decimal place."""
+def floor(
+    df: AnyDensity,
+    *,
+    decimals: int | None = None,
+    multiple: AnyDensity | None = None,
+) -> Density:
+    """Rounds the input down to the nearest integer, decimal place, or `multiple`."""
+    step, is_unit = _resolve_rounding_step(decimals, multiple)
+
     @implementation(until=111)
     def floor():
-        if decimals:
-            return round((df - 0.5) * 10**decimals) / 10**decimals
-        return round(df - 0.5)
-    
+        if is_unit:
+            return round(df - 0.5)
+        return round(df / step - 0.5) * step
+
     @implementation
     def floor():
-        return Density(dft.floor(df.build(), 10**-decimals))
+        return Density(dft.floor(df.build(), Density(step).build()))
 
 
+@overload
+def ceil(df: AnyDensity, *, decimals: int = 0) -> Density: ...
+@overload
+def ceil(df: AnyDensity, *, multiple: AnyDensity) -> Density: ...
 @macro
-def ceil(df: AnyDensity, decimals: int = 0) -> Density:
-    """Rounds the input up to the nearest integer or a given decimal place."""
+def ceil(
+    df: AnyDensity,
+    *,
+    decimals: int | None = None,
+    multiple: AnyDensity | None = None,
+) -> Density:
+    """Rounds the input up to the nearest integer, decimal place, or `multiple`."""
+    step, is_unit = _resolve_rounding_step(decimals, multiple)
+
     @implementation(until=111)
     def ceil():
-        if decimals:
-            return round((df + 0.5) * 10**decimals) / 10**decimals
-        return round(df + 0.5)
-    
+        if is_unit:
+            return round(df + 0.5)
+        return round(df / step + 0.5) * step
+
     @implementation
     def ceil():
-        return Density(dft.ceil(df.build(), 10**-decimals))
+        return Density(dft.ceil(df.build(), Density(step).build()))
 
 
+@overload
+def truncate(df: AnyDensity, *, decimals: int = 0) -> Density: ...
+@overload
+def truncate(df: AnyDensity, *, multiple: AnyDensity) -> Density: ...
 @macro
-def truncate(df: AnyDensity, decimals: int = 0) -> Density:
-    """Truncates (rounding towards zero) the input to the nearest integer or a given decimal place."""
+def truncate(
+    df: AnyDensity,
+    *,
+    decimals: int | None = None,
+    multiple: AnyDensity | None = None,
+) -> Density:
+    """Truncates (rounding towards zero) the input to the nearest integer, decimal place, or `multiple`."""
+    step, _ = _resolve_rounding_step(decimals, multiple)
+
     @implementation(since=111)
     def truncate():
-        return Density(dft.truncate(df.build(), 10**-decimals))
+        return Density(dft.truncate(df.build(), Density(step).build()))
 
 
 @macro(repr=lambda n: f"({n.args[0] if len(n.args) > 0 else n.kwargs["dividend"]!r} // {n.args[1] if len(n.args) > 1 else n.kwargs["divisor"]!r})")
@@ -495,42 +547,6 @@ def monus(minuend: AnyDensity, subtrahend: AnyDensity):
     return max(minuend - subtrahend, 0.0)
 
 
-# ======// Splines //============================================================================//
-
-
-# TODO: Move to math.splines?
-@macro
-def spline(input: AnyDensity, points: list[tuple[float, AnyDensity, float]]) -> Density:
-    """Computes the value for a density function on a cubic spline.
-
-    The values of the points represent in order: `location`, `value` and `derivative`.
-
-    For values beyond the outermost spline points, the value of the nearest spline point is returned.
-
-    **NOTE:** If multiple spline points have the same location, for inputs less than the
-    location, values aproaching the first defined value will be returned. For
-    inputs equal to or greather than the location, values leaving the second
-    defined values will be returned. ("first" and "second" refer to the order of their
-    **definition** in `points`).
-
-    **TIP:** Refer to `math.splines` to see advanced functions for working with splines.
-    
-    ---
-    [Minecraft Wiki Reference](https://minecraft.wiki/w/Density_function#spline) • [Wikipedia](https://en.wikipedia.org/wiki/Cubic_Hermite_spline)
-    """
-    def convert_point(p: tuple[float, AnyDensity, float]):
-        location, value, derivative = p
-        value_build = value.build()
-        
-        if isinstance(value_build, dft.spline):
-            value_build = value_build.spline
-            
-        return dft.SplinePoint(location, value_build, derivative)
-
-    ast_points = [convert_point(p) for p in points]
-    return Density(dft.spline(dft.SplineConfig(input.build(), ast_points)))
-
-
 @macro
 def smoothstep(
     argument: AnyDensity,
@@ -551,6 +567,7 @@ def smoothstep(
     ---
     [Wikipedia](https://en.wikipedia.org/wiki/Smoothstep)
     """
+    from rhombus.std.math.splines import spline
     return spline(
         argument, [(domain[0], range[0], 0), (domain[1], range[1], 0)]
     )
