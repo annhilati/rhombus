@@ -39,8 +39,11 @@ issues = "https://github.com/annhilati/rhombus/issues"
 rhombus = "rhombus._cli:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+artifacts = ["rhombus/preview/dist"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["rhombus"]
