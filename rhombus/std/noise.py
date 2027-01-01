@@ -15,6 +15,7 @@ __all__ = [
 ]
 
 from typing import Literal, ClassVar
+import itertools
 import math as pymath
 import uuid
 
@@ -356,45 +357,81 @@ def random(
 # Original implementation by Annhilati
 @macro
 def cellular_noise(
-    scale: int,
     *,
-    dim: Literal["xz", "xyz"] = "xz",
-    mode: Literal["distance", "fast_edge_distance", "edge_distance", "value"] = "value",
-    jitter: float = 0.9, # TODO: Add jitter parameter for weach axis
+    x_scale: int = 0,
+    y_scale: int = 0,
+    z_scale: int = 0,
+    x_jitter: float = 0.9,
+    y_jitter: float = 0.9,
+    z_jitter: float = 0.9,
+    mode: Literal["distance", "fast_edge_distance", "edge_distance", "distance_ratio", "value"] = "value",
     cell_value_mask: AnyDensity = random(-1, 1),
+    condition: conditional.Condition | None = None,
+    fallback_value: AnyDensity = 0.0,
     normalize: bool = True,
     upscale_cell_size: int = 1,
     key: str = ...
 ) -> Density:
-    """Samples a jittered cellular Noise.
+    """Samples a dimension-agnostic jittered cellular noise.
+
+    Active dimensions are determined by which of `x_scale`, `y_scale`, `z_scale` are > 0,
+    supporting 1D, 2D (e.g. `xz`, `xy`, `yz`), and 3D (`xyz`) grids uniformly.
 
     Parameters:
-        scale (int): Average diameter of a cell.
-        dim ("xz" | "xyz"): Whether to sample the noise only in the horizontal plane or in all three dimensions.
-        mode ("distance" | "fast_edge_distance" | "edge_distance" | "value"): Whether the sampled value is
-            the distance to the cell center (`"distance"`), the fast Worley `F2 - F1` border
-            distance (`"fast_edge_distance"`), the exact perpendicular Voronoi border distance
-            (`"edge_distance"`), or the cell's value (`"value"`).
-        jitter (float between 0 and 1): What portion of the scale cell centers can deviate.
-        cell_value_mask (density function): Underlying density function that determines the cell's values when `mode` is `"value"`.
-        normalize (bool): If `True`, normalizes the output of `"distance"`, `"fast_edge_distance"`, and `"edge_distance"` to `[0, 1]`.
-            Otherwise the distances are returned in blocks.
-        upscale_cell_size (int): Reduces the number of samples to increase performance, but in trade for a loss of precision.
+        x_scale (int): Cell diameter on the X axis (`0` disables the X axis).
+        y_scale (int): Cell diameter on the Y axis (`0` disables the Y axis).
+        z_scale (int): Cell diameter on the Z axis (`0` disables the Z axis).
+        x_jitter (float between 0 and 1): Jitter ratio along the X axis.
+        y_jitter (float between 0 and 1): Jitter ratio along the Y axis.
+        z_jitter (float between 0 and 1): Jitter ratio along the Z axis.
+        mode ("distance" | "fast_edge_distance" | "edge_distance" | "distance_ratio" | "value"):
+            - `"distance"`: Distance to nearest cell center (`F1`).
+            - `"fast_edge_distance"`: Fast Worley `F2 - F1` border approximation.
+            - `"edge_distance"`: Exact perpendicular Voronoi border distance.
+            - `"distance_ratio"`: Ratio `F1 / F2` in `[0, 1]` (`0` at center, `1` on borders).
+            - `"value"`: Value of `cell_value_mask` sampled at the nearest cell center.
+        cell_value_mask (density function): Underlying density function sampled at cell centers when `mode` is `"value"`.
+        condition (Condition | None): `rhombus.std.conditional.Condition` evaluated at the nearest
+            jittered cell center. If it evaluates to false, `fallback_value` is returned instead.
+        fallback_value (density function): Value returned when `condition` at the cell center is false.
+        normalize (bool): If `True`, normalizes `"distance"`, `"fast_edge_distance"`, and `"edge_distance"` to `[0, 1]`.
+            Otherwise distances are returned in blocks.
+        upscale_cell_size (int): Reduces the number of samples to increase performance, trading off precision.
         key (str): Identifier for the noises producing the jitter.
     """
     from rhombus.std import coords # avoid circular import
 
-    if not 0 <= jitter <= 1:
-        raise ValueError("Jitter has to be betweeen 0 and 1")
+    axis_specs: list[tuple[Literal["x", "y", "z"], int, float]] = [
+        ("x", x_scale, x_jitter),
+        ("y", y_scale, y_jitter),
+        ("z", z_scale, z_jitter),
+    ]
+    for name, s, j in axis_specs:
+        if s < 0:
+            raise ValueError(f"{name}_scale must be >= 0, got {s}")
+        if not 0 <= j <= 1:
+            raise ValueError(f"{name}_jitter must be between 0 and 1, got {j}")
 
-    max_jitter = (scale / 2) * jitter
+    active_axes = [(name, s, j) for name, s, j in axis_specs if s > 0]
+    if not active_axes:
+        raise ValueError("At least one axis scale (x_scale, y_scale, or z_scale) must be > 0.")
 
-    # New randoms for all axes. Deactivate uniform to save performance
-    jitter_random = math.linalg.DensityVec3(
-        random(-1, 1, uniform=False, key=key + "_0" if key is not ... else ...),
-        random(-1, 1, uniform=False, key=key + "_1" if key is not ... else ...),
-        random(-1, 1, uniform=False, key=key + "_2" if key is not ... else ...)
+    active_map = {name: (s, j) for name, s, j in active_axes}
+    unique_scales = {s for _, s, _ in active_axes}
+    anisotropic_norm = (
+        normalize
+        and len(unique_scales) > 1
+        and mode in ("distance", "fast_edge_distance", "edge_distance")
     )
+    uniform_scale = next(iter(unique_scales)) if len(unique_scales) == 1 else max(unique_scales)
+
+    # New randoms only for axes with non-zero jitter. Deactivate uniform to save performance.
+    jitter_randoms: list[Density | None] = [
+        random(-1, 1, uniform=False, key=f"{key}_{i}" if key is not ... else ...)
+        if j > 0
+        else None
+        for i, (_, _, j) in enumerate(active_axes)
+    ]
 
     def sample_grid_cell(df: Density, cx: int, cy: int, cz: int) -> Density:
         if cx == 1 and cy == 1 and cz == 1:
@@ -409,86 +446,81 @@ def cellular_noise(
             z_mode="nearest_neighbor",
         )
 
-    # Lossless upscale cell size: any divisor of both d and 16 never crosses a grid or chunk boundary
-    cell_xz = pymath.gcd(scale, 16)
-    cell_y = 64 if dim == "xz" else pymath.gcd(scale, 16)
+    # Lossless upscale cell size: any divisor of both scale and 16 never crosses a grid or chunk boundary
+    cell_x = pymath.gcd(active_map["x"][0], 16) if "x" in active_map else 16
+    cell_y = pymath.gcd(active_map["y"][0], 16) if "y" in active_map else 64
+    cell_z = pymath.gcd(active_map["z"][0], 16) if "z" in active_map else 16
 
-    # Cached coordinates (~30 reuses per block)
-    coords_cached = math.linalg.DensityVec3(
-        coords.x(),
-        coords.y(),
-        coords.z(),
-    ).map(lambda c: caching.cache(c))
-    
-    def get_jitter(r: Density, cx: AnyDensity, cy: AnyDensity, cz: AnyDensity) -> Density:
-        raw = coords.domain_pin(r, x=cx, y=cy, z=cz) # No caching since it would be bypassed
-        return sample_grid_cell(math.clamp(raw * 2.5, -1.0, 1.0) * max_jitter, cell_xz, cell_y, cell_xz)
+    coord_builders = {"x": coords.x, "y": coords.y, "z": coords.z}
+    coords_vec = math.linalg.DensityVector(
+        caching.cache(coord_builders[axis]()) for axis, _, _ in active_axes
+    )
 
-    # Pre-partition cell origins so all 9 / 27 neighbor lookups share the floor division
-    base = coords_cached.map(lambda vc: Density.partitioned(sample_grid_cell((vc // scale) * scale, cell_xz, cell_y, cell_xz)))
+    def get_jitter(r: Density | None, pin_kwargs: dict[str, AnyDensity], s: int, j: float) -> Density:
+        if r is None or j == 0:
+            return Density(0)
+        max_jitter = (s / 2) * j
+        raw = coords.domain_pin(r, **pin_kwargs) # No caching since it would be bypassed
+        return sample_grid_cell(math.clamp(raw * 2.5, -1.0, 1.0) * max_jitter, cell_x, cell_y, cell_z)
+
+    # Pre-partition cell origins so all neighbor lookups share the floor division
+    base = math.linalg.DensityVector(
+        Density.partitioned(sample_grid_cell((coords_vec[i] // s) * s, cell_x, cell_y, cell_z))
+        for i, (_, s, _) in enumerate(active_axes)
+    )
+
+    cond_mask: Density | None = None
+    if condition is not None:
+        if not isinstance(condition, conditional.Condition):
+            raise TypeError(f"Expected Condition or None for 'condition', got {type(condition).__name__}")
+        cond_mask = condition.then(1.0).otherwise(0.0)
 
     distances_sq: list[Density] = []
-    deltas: list[math.linalg.DensityVec2] | list[math.linalg.DensityVec3] = []
+    deltas: list[math.linalg.DensityVector] = []
     cell_values: list[Density] = []
+    cell_conditions: list[Density] = []
 
-    if dim == "xz":
-        for i in (-1, 0, 1):
-            for k in (-1, 0, 1):
+    for offsets in itertools.product((-1, 0, 1), repeat=len(active_axes)):
+        center = math.linalg.DensityVector(
+            base[i] + offsets[i] * s + s / 2
+            for i, (_, s, _) in enumerate(active_axes)
+        )
+        pin_kwargs: dict[str, AnyDensity] = {"x": 0, "y": 0, "z": 0} | {
+            axis: center[i] for i, (axis, _, _) in enumerate(active_axes)
+        }
+        dj = math.linalg.DensityVector(
+            get_jitter(jitter_randoms[i], pin_kwargs, s, j)
+            for i, (_, s, j) in enumerate(active_axes)
+        )
 
-                center = base.xz + math.linalg.DensityVec2(
-                    i * scale + scale / 2,
-                    k * scale + scale / 2,
-                )
+        jittered_center = center + dj
+        delta = jittered_center - coords_vec
+        if anisotropic_norm:
+            delta = math.linalg.DensityVector(
+                delta[i] / (s / 2) for i, (_, s, _) in enumerate(active_axes)
+            )
 
-                dj = math.linalg.DensityVec2(
-                    get_jitter(jitter_random.x, center.u, 0, center.v),
-                    get_jitter(jitter_random.z, center.u, 0, center.v),
-                )
+        if mode == "edge_distance":
+            # Cache delta components so Pass 1 (delta_min) and Pass 2 (bisector distance) share jittered centers
+            delta = delta.map(lambda c: Density.partitioned(caching.cache(c)))
+            deltas.append(delta)
 
-                delta = center + dj - coords_cached.xz
-                if mode == "edge_distance":
-                    # Cache delta components so Pass 1 (delta_min) and Pass 2 (bisector distance) share jittered centers
-                    delta = delta.map(lambda c: Density.partitioned(caching.cache(c)))
-                    deltas.append(delta)
+        # Squared Euclidean distance avoids sqrt in min(); cache for min() + equals()
+        dist_sq = Density.partitioned(caching.cache(math.sum(*(c ** 2 for c in delta))))
+        distances_sq.append(dist_sq)
 
-                # Squared Euclidean distance avoids sqrt in min(); cache for min() + equals()
-                dist_sq = Density.partitioned(caching.cache(delta.u ** 2 + delta.v ** 2))
-                distances_sq.append(dist_sq)
+        if mode == "value":
+            val = sample_grid_cell(coords.domain_pin(cell_value_mask, **pin_kwargs), cell_x, cell_y, cell_z)
+            cell_values.append(Density.partitioned(val))
 
-                if mode == "value":
-                    val = sample_grid_cell(coords.domain_pin(cell_value_mask, x=center.u, y=0, z=center.v), cell_xz, cell_y, cell_xz)
-                    cell_values.append(Density.partitioned(val))
-                    
-    else:
-        for i in (-1, 0, 1):
-            for j in (-1, 0, 1):
-                for k in (-1, 0, 1):
-
-                    center = base + math.linalg.DensityVec3(
-                        i * scale + scale / 2,
-                        j * scale + scale / 2,
-                        k * scale + scale / 2,
-                    )
-                    
-                    dj = math.linalg.DensityVec3(
-                        get_jitter(jitter_random.x, center.x, center.y, center.z),
-                        get_jitter(jitter_random.y, center.x, center.y, center.z),
-                        get_jitter(jitter_random.z, center.x, center.y, center.z),
-                    )
-
-                    delta = center + dj - coords_cached
-                    if mode == "edge_distance":
-                        # Cache delta components so Pass 1 (delta_min) and Pass 2 (bisector distance) share jittered centers
-                        delta = delta.map(lambda c: Density.partitioned(caching.cache(c)))
-                        deltas.append(delta)
-
-                    # Squared Euclidean distance avoids sqrt in min(); cache for min() + equals()
-                    dist_sq = Density.partitioned(caching.cache(delta.x ** 2 + delta.y ** 2 + delta.z ** 2))
-                    distances_sq.append(dist_sq)
-
-                    if mode == "value":
-                        val = sample_grid_cell(coords.domain_pin(cell_value_mask, x=center.x, y=center.y, z=center.z), cell_xz, cell_y, cell_xz)
-                        cell_values.append(Density.partitioned(val))
+        if cond_mask is not None:
+            cond_pin_kwargs: dict[str, AnyDensity] = {"x": 0, "y": 0, "z": 0} | {
+                axis: jittered_center[i] for i, (axis, _, _) in enumerate(active_axes)
+            }
+            cond_val = sample_grid_cell(
+                coords.domain_pin(cond_mask, **cond_pin_kwargs), cell_x, cell_y, cell_z
+            )
+            cell_conditions.append(Density.partitioned(cond_val))
 
     def _select_by_min_dist(values: list[Density], min_dist_sq: Density) -> Density:
         # Build the range_choice chain directly (matching Relation.EQUALS) instead of Causality.otherwise()
@@ -508,10 +540,10 @@ def cellular_noise(
         min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
         # Euclidean distance to cell center in blocks, optionally normalized by half-cell radius
         result = math.sqrt(min_dist_sq)
-        if normalize:
-            result = result / (scale / 2)
-    
-    elif mode == "fast_edge_distance":
+        if normalize and not anisotropic_norm:
+            result = result / (uniform_scale / 2)
+
+    elif mode in ("fast_edge_distance", "distance_ratio"):
         # Branchless running (F1^2, F2^2) pass avoids range_choice trees and extra noise samples
         d0, d1 = distances_sq[0], distances_sq[1]
         m1 = Density.partitioned(caching.cache(math.min(d0, d1)))
@@ -523,13 +555,17 @@ def cellular_noise(
                 m1 = Density.partitioned(caching.cache(math.min(m1, d)))
             else:
                 m1 = math.min(m1, d)
-                
-        # F2 - F1 approximates 2x perpendicular border distance in blocks
-        result = (math.sqrt(m2) - math.sqrt(m1)) / (scale if normalize else 2)
+
+        if mode == "distance_ratio":
+            result = math.sqrt(m1 / m2)
+        else:
+            # F2 - F1 approximates 2x perpendicular border distance in blocks
+            divisor = 2 if (not normalize or anisotropic_norm) else uniform_scale
+            result = (math.sqrt(m2) - math.sqrt(m1)) / divisor
 
     elif mode == "edge_distance":
         min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
-        delta_min = type(deltas[0])(
+        delta_min = math.linalg.DensityVector(
             Density.partitioned(
                 caching.cache(_select_by_min_dist([d[axis] for d in deltas], min_dist_sq))
             )
@@ -538,7 +574,7 @@ def cellular_noise(
 
         # Use pow(..., 2) instead of a literal so Deepslate's static range analyzer does not
         # collapse RangeChoice.range() to [fallback_sq, fallback_sq] when div() yields NaI.
-        fallback_sq = Density(float(scale * 4)) ** 2
+        fallback_sq = Density(8.0 if anisotropic_norm else float(uniform_scale * 4)) ** 2
 
         edge_dists_sq: list[Density] = []
         for delta_j, dist_sq in zip(deltas, distances_sq):
@@ -555,18 +591,33 @@ def cellular_noise(
             edge_dists_sq.append(edge_dist_sq)
 
         result = math.sqrt(math.min(*edge_dists_sq))
-        if normalize:
-            result = result / (scale / 2)
-    
+        if normalize and not anisotropic_norm:
+            result = result / (uniform_scale / 2)
+
     elif mode == "value":
         min_dist_sq = Density.partitioned(caching.cache(math.min(*distances_sq)))
         result = _select_by_min_dist(cell_values, min_dist_sq)
-    
+
     else:
         raise ValueError(f"Unsupported cellular_noise mode: {mode!r}")
 
-    out_y_cell = 64 if dim == "xz" else upscale_cell_size
-    if upscale_cell_size > 1 or dim == "xz":
+    if cond_mask is not None:
+        cond_min_dist_sq = (
+            min_dist_sq
+            if mode not in ("fast_edge_distance", "distance_ratio")
+            else Density.partitioned(caching.cache(math.min(*distances_sq)))
+        )
+        winning_cond = _select_by_min_dist(cell_conditions, cond_min_dist_sq)
+        result = conditional.range_choice(
+            input=winning_cond,
+            min_inclusive=0.5,
+            max_exclusive=1.5,
+            when_in_range=result,
+            when_out_of_range=fallback_value,
+        )
+
+    out_y_cell = 64 if "y" not in active_map else upscale_cell_size
+    if upscale_cell_size > 1 or "y" not in active_map:
         result = sample_grid_cell(result, upscale_cell_size, out_y_cell, upscale_cell_size)
 
     return caching.cache_where(result, targets=[cell_value_mask]) if mode == "value" else result
