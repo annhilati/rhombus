@@ -23,6 +23,21 @@ from rhombus.core.data import DatapackNode
 from rhombus.core.utils import make_hashable
 
 
+def _structural_eq(a: Any, b: Any) -> bool:
+    """Compares values structurally without triggering symbolic `__eq__` on AST wrapper objects."""
+    if a is b:
+        return True
+    if hasattr(a, "AST") and hasattr(b, "AST") and type(a) is type(b):
+        return _structural_eq(a.AST, b.AST)
+    if isinstance(a, tuple) and isinstance(b, tuple):
+        return len(a) == len(b) and all(_structural_eq(x, y) for x, y in zip(a, b))
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_structural_eq(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_structural_eq(a[k], b[k]) for k in a)
+    return bool(a == b)
+
+
 class Deferred[T]:
     """The **`Deferred`** type is a wrapper for producing values in a lazy manner.
     """
@@ -111,11 +126,11 @@ class Deferred[T]:
         if not isinstance(other, Deferred):
             return False
         if self._value is not ... and other._value is not ...:
-            return self._value == other._value
+            return _structural_eq(self._value, other._value)
         return (
             self.dispatcher == other.dispatcher
-            and self.args == other.args
-            and self.kwargs == other.kwargs
+            and _structural_eq(self.args, other.args)
+            and _structural_eq(self.kwargs, other.kwargs)
         )
 
     def __hash__(self) -> int:

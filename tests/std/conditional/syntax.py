@@ -86,6 +86,15 @@ def test_in_standard_func():
     assert isinstance(res, (dft.interval_select, dft.range_choice))
 
 
+def test_chained_comparison_with_macro_calls():
+    from rhombus import Density, coords, math
+
+    x = math.abs(Density("in"))
+    cond = -0.6 <= x < 2 and 64 <= coords.y() < 65
+    res = Density(1 if cond else 0).build()
+    assert res is not None
+
+
 def test_bool_conversion_raises():
     with pytest.raises(TypeError):
         bool(Density("in") > 0)

@@ -1,12 +1,17 @@
 from typing import ClassVar, Literal
 
+from beet.contrib.worldgen import WorldgenMaterialCondition
+
 from rhombus.core.data import TypedDatapackNode, field
+from rhombus.core.utils import BeetFile
 from rhombus.library.vanilla.common import VerticalAnchor
 from rhombus.library.vanilla.density_function_types import NoiseDefinition
 
 
+# TODO: Ensure that conditions get always inlined in old versions and "deny" partitions/namings
+
 class MaterialCondition(TypedDatapackNode, versions=(8, ...)):
-    ...
+    fileclass: ClassVar[BeetFile] = WorldgenMaterialCondition
 
 
 class above_preliminary_surface(MaterialCondition):

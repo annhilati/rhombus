@@ -1,24 +1,19 @@
-from typing import ClassVar, Optional, Self
+from typing import ClassVar, Self
 
-from rhombus.core.data import CodecStruct, DensityFunction, TypedDatapackNode, field
-from rhombus.core.utils import JSONDict, JSONValue
+from beet.contrib.worldgen import WorldgenMaterialRule
+
+from rhombus.core.data import DensityFunction, TypedDatapackNode, field
+from rhombus.core.utils import JSONDict, JSONValue, BeetFile
+from rhombus.library.vanilla.common import BlockState
 
 from concepts.material.types.material_condition_types import MaterialCondition
-
-
-class BlockState(CodecStruct):
-
-    def __post_init__(self):
-        self.id = "minecraft:" + self.id if ":" not in self.id else self.id
-
-    id: str = field(legacy_keys={115: "Name"})
-    properties: Optional[JSONDict] = field(None, legacy_keys={115: "Properties"})
 
 
 # NOTE: Some fields changed and conditions got added during the snapshots of datapack version 8. They are not present.
 # NOTE: The noise_gradient material condition is also not present since it only existed for 5 snapshots.
 
 class MaterialRule(TypedDatapackNode, versions=(8, ...)):
+    fileclass: ClassVar[BeetFile] = WorldgenMaterialRule
     
     @classmethod
     def deserialize_toplevel(cls, data: JSONDict | str) -> Self:

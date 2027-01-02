@@ -3,6 +3,7 @@ __all__ = ["DatapackResource"]
 from typing import ClassVar, Self, Any
 import dataclasses
 import copy
+import warnings
 
 from rhombus.core.data.node import DatapackNode
 from rhombus.core.utils import BeetFile, annotated_fields
@@ -106,7 +107,9 @@ class DatapackResource(DatapackNode):
     def refer(cls, identifier: str, /) -> Self:
         "Creates an instance of this datapack resource class that references an externally provided resource."
         identifier = "minecraft:" + identifier if ":" not in identifier else identifier
-        instance = cls(**{param: None for param in annotated_fields(cls)})
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            instance = cls(**{param: None for param in annotated_fields(cls)})
         object.__setattr__(instance, "_reference", identifier)
         return instance
 
