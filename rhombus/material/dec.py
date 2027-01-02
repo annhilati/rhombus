@@ -27,7 +27,7 @@ from rhombus.core.deferred import (
 )
 from rhombus.core.environment import DatapackVersion, VersionString, VersionTuple
 from rhombus.core.utils import Annotation, Decorator
-from concepts.material.material import AnyMaterial, Material
+from rhombus.material.builtin.material import AnyMaterial, Material
 
 
 def _create_argument_processor[**P, R](

@@ -10,7 +10,7 @@ import beet.contrib.worldgen as beet_worldgen
 from rhombus.core.deferred import Deferred
 from rhombus.core.data import DensityFunction, constant, Reference
 from rhombus.core.utils import JSONDict
-from rhombus.std.builtin.rhombus_object import RhombusObject
+from rhombus.std.builtin.rhombus_object import DeferredASTObject
 from rhombus import runtime
 
 
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 
 @dataclasses.dataclass(frozen=False)
-class Density(RhombusObject):
+class Density(DeferredASTObject):
     """The **`Density`** class is the central type that represents a density function.
 
     ## Creation

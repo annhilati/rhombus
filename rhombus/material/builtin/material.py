@@ -1,12 +1,11 @@
+from typing import Callable, Self
 from contextvars import ContextVar
-from typing import Any, Callable, Self
 import dataclasses
 
 from rhombus.core.deferred import Deferred
-from rhombus.core.utils import JSONDict
-from rhombus.std.builtin.rhombus_object import RhombusObject
+from rhombus.std.builtin.rhombus_object import DeferredASTObject
 
-from .types.material_rule_types import MaterialRule, Reference, sequence
+from rhombus.library.vanilla.material_rule_types import MaterialRule, Reference, sequence
 
 
 type AnyMaterial = Material | MaterialRule | Deferred[MaterialRule] | str
@@ -19,7 +18,7 @@ _ACTIVE_SCOPES: ContextVar[tuple[list[_ScopedRule], ...]] = ContextVar(
 
 
 @dataclasses.dataclass(frozen=False)
-class Material(RhombusObject):
+class Material(DeferredASTObject):
 
     AST: Deferred[MaterialRule]
 
@@ -40,6 +39,9 @@ class Material(RhombusObject):
 
     def __repr__(self) -> str:
         return self.AST.__repr__()
+    
+    def named(self, identifier: str, /) -> Self:
+        ...
 
     def build(self) -> MaterialRule:
         return self.AST.build()

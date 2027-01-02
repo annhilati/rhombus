@@ -6,7 +6,7 @@ from rhombus.core.data import DensityFunction, TypedDatapackNode, field
 from rhombus.core.utils import JSONDict, JSONValue, BeetFile
 from rhombus.library.vanilla.common import BlockState
 
-from concepts.material.types.material_condition_types import MaterialCondition
+from rhombus.library.vanilla.material_condition_types import MaterialCondition
 
 
 # NOTE: Some fields changed and conditions got added during the snapshots of datapack version 8. They are not present.

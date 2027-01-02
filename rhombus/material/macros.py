@@ -3,13 +3,14 @@ import uuid
 
 from rhombus.core.utils import JSONDict
 from rhombus.library.vanilla.common import BlockState, VerticalAnchor # re-export
+from rhombus.library.vanilla import material_condition_types as mct
 from rhombus.std.noise import Noise
 from rhombus.std.builtin.density import Density
 
-from concepts.material.types import material_rule_types as mrt, material_condition_types as mct
-from concepts.material.material import Material
-from concepts.material.condition import Condition, SimpleCondition
-from concepts.material.dec import macro
+from rhombus.library.vanilla import material_rule_types as mrt
+from rhombus.material.builtin.material import Material
+from rhombus.material.builtin.condition import Condition, SimpleCondition
+from rhombus.material.dec import macro
 
 
 # ======// Placers //============================================================================//

@@ -10,6 +10,7 @@ from rhombus.library.vanilla.density_function_types import NoiseDefinition
 
 # TODO: Ensure that conditions get always inlined in old versions and "deny" partitions/namings
 
+# TODO: Move to core for symmetry? Or DensityFunction to library? Latter could be difficult
 class MaterialCondition(TypedDatapackNode, versions=(8, ...)):
     fileclass: ClassVar[BeetFile] = WorldgenMaterialCondition
 

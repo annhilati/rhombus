@@ -1,4 +1,4 @@
-__all__ = ["RhombusObject", "DatapackNodeConfig", "DatapackResourceConfig", "field"]
+__all__ = ["RhombusObject", "DeferredASTObject", "DatapackNodeConfig", "DatapackResourceConfig", "field"]
 
 from typing import Any, Self, ClassVar, Callable, dataclass_transform
 from dataclasses import field # re-export
@@ -7,6 +7,7 @@ import functools
 
 import beet
 
+from rhombus.core.deferred import Deferred
 from rhombus.core.data import DatapackNode, DatapackResource
 from rhombus.core.utils import JSONDict, BeetFile, annotated_fields, fields, make_hashable
 from rhombus import runtime
@@ -83,6 +84,17 @@ class RhombusObject:
     def as_dict(self) -> JSONDict:
         return self.build().serialize_toplevel()
   
+
+class DeferredASTObject[T](RhombusObject):
+    
+    AST: Deferred[T]
+
+    def named(self, identifier: str, /) -> Self: # TODO
+        ...
+        
+    def build(self) -> T:
+        return self.AST.build()
+
 
 @dataclass_transform(field_specifiers=(dataclasses.Field, dataclasses.field))
 class _DSLConfigMeta(type):
