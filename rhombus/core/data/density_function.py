@@ -13,9 +13,8 @@ import warnings
 
 from beet.contrib.worldgen import WorldgenDensityFunction
 
-from rhombus.core.data.node import DatapackNode, TypedDatapackNode, field
+from rhombus.core.data.node import TypedDatapackNode, field
 from rhombus.core.utils import JSONDict, JSONValue, BeetFile
-from rhombus import runtime
 
 
 # ======// DensityFunction Base Class //==========================================================//
@@ -105,66 +104,15 @@ class DoubleArgumentDensityFunction(DensityFunction):
 # ======// Primitives //==========================================================================//
 
 
-class Reference(DensityFunction):
-    target: str
-    definition: "DensityFunction | None" = None
+Reference = DensityFunction.Reference
 
-    def __post_init__(self):
-        if not isinstance(self.target, str) or not self.target:
-            raise ValueError("Reference must have a target of type str defined")
-        if self.definition is not None and not isinstance(
-            self.definition, DensityFunction
-        ):
-            raise ValueError(
-                f"Cannot initialize Reference object with default of type {type(self.definition).__name__}"
-            )
 
-    @property
-    def identifier(self) -> str:
-        return self.target
+def _serialize_unresolved_density_reference(self: DensityFunction) -> JSONDict:
+    import rhombus.library.vanilla.density_function_types as dft
+    return dft.add(self, constant(0.0)).serialize_toplevel()
 
-    @classmethod
-    def deserialize_inline(cls, data: str) -> Self | DensityFunction:
-        data = "minecraft:" + data if ":" not in data else data
 
-        dp = runtime.rho.datapack
-        if dp is not None and (f := dp[WorldgenDensityFunction].get(data)) is not None:
-            if runtime.rho.deserialize_references_inline:
-                return DensityFunction.deserialize_toplevel(f.data)
-            return Reference(data, DensityFunction.deserialize_toplevel(f.data))
-
-        return Reference(data)
-
-    # deserialize_toplevel() is not a realistic scenario
-
-    def serialize_toplevel(self) -> JSONDict:
-        if self.definition is not None:
-            return self.definition.serialize_toplevel()
-
-        import rhombus.library.vanilla.density_function_types as dft
-        return dft.add(self, constant(0.0)).serialize_toplevel()
-
-    def serialize_inline(self) -> str:
-        return self.target
-
-    @property
-    def inscribed_toplevel_nodes(self) -> set[DatapackNode]:
-        nodes = set()
-        if self.definition is not None:
-            nodes.add(self)
-            nodes |= self.definition.inscribed_toplevel_nodes
-        return nodes
-
-    def __repr__(self) -> str:
-        if self.definition is None:
-            return '"' + self.identifier + '"'
-        return (
-            "Reference("
-            + self.identifier.__repr__()
-            + ", definition="
-            + self.definition.__repr__()
-            + ")"
-        )
+Reference._serialize_unresolved = _serialize_unresolved_density_reference  # type: ignore[attr-defined]
 
 
 class constant(DensityFunction):
@@ -196,13 +144,4 @@ class constant(DensityFunction):
         return str(self.value)
 
 
-class Unknown(DensityFunction):
-    id: str
-    data: JSONDict
-
-    @classmethod
-    def deserialize_toplevel(cls, data: JSONDict) -> Self:
-        return cls(data["type"], {k: v for k, v in data.items() if k != "type"})
-
-    def serialize_inline(self) -> JSONDict:
-        return self.data | {"type": self.id}
+Unknown = DensityFunction.Unknown

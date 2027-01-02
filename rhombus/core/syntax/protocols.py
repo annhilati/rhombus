@@ -7,9 +7,19 @@ from typing import Any, Callable
 
 class SymbolicCondition:
     """Mixin/protocol for condition objects used in symbolic `if`/`elif`/`else` and boolean ops.
-
-    Subclasses implement `__sym_if__`, `__sym_and__`, `__sym_or__`, and `__sym_not__`
-    to define how branches and boolean combinations are merged without Python short-circuiting.
+    
+    ## Required Method Implementations
+        **\\_\\_sym_if__** : *(Self, Any, Any) -> Any*
+        Merges the values of two opposing conditional branches.
+        
+        **\\_\\_sym_and__** : *(Self, Callable) -> Any*
+        Builds a condition composed of two parallel conditions.
+        
+        **\\_\\_sym_or__** : *(Self, Callable) -> Any*
+        Builds a condition composed of two alternative conditions.
+        
+        **\\_\\_sym_not__** : *Self -> Any*
+        Builds an inverted condition.
     """
 
     def __sym_if__(self, true_val: Any, false_val: Any) -> Any:
@@ -28,8 +38,9 @@ class SymbolicCondition:
 class SymbolicContext:
     """Mixin/protocol for context managers used in symbolic `with` blocks.
 
-    Subclasses implement `__sym_wrap__` to transform variables assigned or returned
-    within the `with` block.
+    ## Required Method Implementations
+        **\\_\\_sym_wrap__** : *(Self, Any) -> Any*
+        Handles values mutated or returned in the with-statement.
     """
 
     def __sym_wrap__(self, value: Any) -> Any:

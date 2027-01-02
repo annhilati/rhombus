@@ -1,6 +1,8 @@
 __all__ = [
     "DatapackNode",
     "TypedDatapackNode",
+    "NodeReferenceMixin",
+    "NodeUnknownMixin",
     "field",
     "FieldMeta",
     "walk",
@@ -300,7 +302,7 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
     
     _rhombus_frozen: ClassVar[bool]
 
-    fileclass: ClassVar[type[BeetFile] | None]
+    fileclass: ClassVar[type[BeetFile] | None] # TODO: I feel like we need to add another intermediate base class for this so it is either undefined or set but not None
 
     def __init__(self, *args, **kwargs):
         raise NotImplementedError(
@@ -475,23 +477,135 @@ class DatapackNode(metaclass=NodeDataclassTransformer, versions=(..., ...)):
         return cls.deserialize_toplevel(data)
 
 
+class NodeReferenceMixin[T: DatapackNode]:
+    """Shared behaviour for AST reference nodes (`DensityFunction.Reference`, `MaterialRule.Reference`, etc.)."""
+
+    target: str
+    definition: T | None = None
+
+    def __post_init__(self) -> None:
+        root = getattr(self.__class__, "_registry_root", DatapackNode)
+        if not isinstance(self.target, str) or not self.target:
+            raise ValueError("Reference must have a target of type str defined")
+        if self.definition is not None and not isinstance(self.definition, root):
+            raise TypeError(
+                f"Reference definition must be a {root.__name__} or None, got {type(self.definition).__name__}"
+            )
+
+    @property
+    def identifier(self) -> str:
+        return self.target
+
+    @classmethod
+    def deserialize_inline(cls, data: str) -> Self:
+        if not isinstance(data, str):
+            raise TypeError(f"Cannot deserialize Reference from type '{type(data).__name__}'")
+        target = "minecraft:" + data if ":" not in data else data
+        root: type[T] = getattr(cls, "_registry_root", cls)
+
+        from rhombus import runtime
+        dp = runtime.rho.datapack
+        if dp is not None and (f := dp[root.fileclass].get(target)) is not None:
+            if runtime.rho.deserialize_references_inline:
+                return root.deserialize_toplevel(f.data)
+            return cls(target, root.deserialize_toplevel(f.data))
+
+        return cls(target)
+
+    def _supports_standalone_files(self) -> bool:
+        return getattr(self.__class__, "fileclass", None) is not None
+
+    def _serialize_unresolved(self) -> JSONDict:
+        raise ValueError(
+            f"Cannot serialize unresolved Reference '{self.target}' at top-level without a definition."
+        )
+
+    def serialize_toplevel(self) -> JSONDict:
+        if self.definition is not None:
+            return self.definition.serialize_toplevel()
+        return self._serialize_unresolved()
+
+    def serialize_inline(self) -> str | JSONDict:
+        if self.definition is not None and not self._supports_standalone_files():
+            return self.definition.serialize_toplevel()
+        return self.target
+
+    @property
+    def inscribed_toplevel_nodes(self) -> set[DatapackNode]:
+        nodes: set[DatapackNode] = set()
+        if self.definition is not None:
+            if self._supports_standalone_files():
+                nodes.add(self)  # type: ignore[arg-type]
+            nodes |= self.definition.inscribed_toplevel_nodes
+        return nodes
+
+    def __repr__(self) -> str:
+        if self.definition is None:
+            return '"' + self.identifier + '"'
+        return (
+            "Reference("
+            + self.identifier.__repr__()
+            + ", definition="
+            + self.definition.__repr__()
+            + ")"
+        )
+
+
+class NodeUnknownMixin:
+    """Shared behaviour for fallback `Unknown` AST nodes (`DensityFunction.Unknown`, `MaterialRule.Unknown`, etc.)."""
+
+    id: str
+    data: JSONDict
+
+    @classmethod
+    def deserialize_toplevel(cls, data: JSONDict) -> Self:
+        return cls(data["type"], {k: v for k, v in data.items() if k != "type"})
+
+    def serialize_toplevel(self) -> JSONDict:
+        return self.data | {"type": self.id}
+
+    def serialize_inline(self) -> JSONDict:
+        return self.serialize_toplevel()
+
+
 class TypedDatapackNode(DatapackNode, init=False):
     """Base class for polymorphic `DatapackNode` families discriminated by a JSON `"type"` key.
 
     Each direct subclass of `TypedDatapackNode` (such as `DensityFunction`, `MaterialRule`,
-    or `MaterialCondition`) receives its own isolated `_type_registry`. Concrete subclasses
-    with an `id: ClassVar[str]` attribute are automatically registered under their family root.
+    or `MaterialCondition`) receives its own isolated `_type_registry`, `Reference`, and `Unknown`
+    subclasses. Concrete subclasses with an `id: ClassVar[str]` attribute are automatically
+    registered under their family root.
     """
 
     id: ClassVar[str]
     _type_registry: ClassVar[dict[str, type[Self]]]
     _registry_root: ClassVar[type["TypedDatapackNode"]]
+    Reference: ClassVar[type[NodeReferenceMixin[Self]]]
+    Unknown: ClassVar[type[NodeUnknownMixin]]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         if TypedDatapackNode in cls.__bases__:
             cls._type_registry = {}
             cls._registry_root = cls
+            cls.Reference = type(
+                "Reference",
+                (NodeReferenceMixin, cls),
+                {
+                    "__module__": cls.__module__,
+                    "__annotations__": {"target": str, "definition": cls | None},
+                    "definition": None,
+                    "__post_init__": NodeReferenceMixin.__post_init__,
+                },
+            )
+            cls.Unknown = type(
+                "Unknown",
+                (NodeUnknownMixin, cls),
+                {
+                    "__module__": cls.__module__,
+                    "__annotations__": {"id": str, "data": JSONDict},
+                },
+            )
 
     @classmethod
     def register_type(cls, node_cls: type["TypedDatapackNode"]) -> None:
@@ -522,9 +636,12 @@ class TypedDatapackNode(DatapackNode, init=False):
 
     @classmethod
     def _on_unknown_type(cls, type_id: str, data: JSONDict) -> Self:
-        raise ValueError(
-            f"Unknown {cls.__name__} type '{type_id}': no subclass with that id is registered."
+        warnings.warn(
+            f"Could not deserialize {cls.__name__} with type '{type_id}' from dictionary "
+            f"because no {cls.__name__} class with that id is defined. "
+            "An 'Unknown' type instance was created instead, containing the raw data."
         )
+        return cls.Unknown.deserialize_toplevel(data)
 
     @classmethod
     def deserialize_toplevel(cls, data: JSONDict) -> Self:

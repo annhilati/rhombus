@@ -1,6 +1,6 @@
 __all__ = ["RhombusObject", "DeferredASTObject", "DatapackNodeConfig", "DatapackResourceConfig", "field"]
 
-from typing import Any, Self, ClassVar, Callable, dataclass_transform
+from typing import Any, Self, ClassVar, Callable, dataclass_transform, get_args, get_origin
 from dataclasses import field # re-export
 import dataclasses
 import functools
@@ -8,7 +8,7 @@ import functools
 import beet
 
 from rhombus.core.deferred import Deferred
-from rhombus.core.data import DatapackNode, DatapackResource
+from rhombus.core.data import DatapackNode, DatapackResource, TypedDatapackNode
 from rhombus.core.utils import JSONDict, BeetFile, annotated_fields, fields, make_hashable
 from rhombus import runtime
 
@@ -85,15 +85,66 @@ class RhombusObject:
         return self.build().serialize_toplevel()
   
 
-class DeferredASTObject[T](RhombusObject):
-    
+class DeferredASTObject[T: TypedDatapackNode](RhombusObject):
+    """Base class for DSL wrapper types holding a `Deferred[T]` AST (`Density`, `Material`, etc.)."""
+
+    _node_type: ClassVar[type[TypedDatapackNode]]
     AST: Deferred[T]
 
-    def named(self, identifier: str, /) -> Self: # TODO
-        ...
-        
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        for base in getattr(cls, "__orig_bases__", ()):
+            if get_origin(base) is DeferredASTObject:
+                args = get_args(base)
+                if args and isinstance(args[0], type):
+                    cls._node_type = args[0]
+                    break
+
+    def __repr__(self) -> str:
+        return self.AST.__repr__()
+
+    def __hash__(self) -> int:
+        return hash(self.AST)
+
+    def _prepare_for_reference(self, built: T) -> T:
+        return built
+
+    def named(self, identifier: str, /) -> Self:
+        """Specifies the resource identifier with which this object will be compiled."""
+        if not isinstance(identifier, str):
+            raise TypeError("identifier has to be of string type")
+        identifier = "minecraft:" + identifier if ":" not in identifier else identifier
+        node_type = self._node_type
+
+        def build_reference() -> T:
+            built = self._prepare_for_reference(self.build())
+            return node_type.Reference(identifier, definition=built)  # type: ignore[return-value]
+
+        return type(self)(
+            Deferred.fabricate(build_reference, repr=lambda _n: f'{self!r}.named("{identifier}")')
+        )
+
     def build(self) -> T:
         return self.AST.build()
+
+    @classmethod
+    def from_dict(cls, data: JSONDict) -> Self:
+        """Creates an instance from a serialized dictionary."""
+        node_type = cls._node_type
+        return cls(Deferred.fabricate(lambda: node_type.deserialize_toplevel(data)))
+
+    @classmethod
+    @runtime.datapack_handler
+    def from_datapack(cls, dp: beet.DataPack, identifier: str) -> Self | None:
+        """Creates an instance from a Beet datapack resource."""
+        identifier = "minecraft:" + identifier if ":" not in identifier else identifier
+        fileclass = getattr(cls._node_type, "fileclass", None)
+        if fileclass is None:
+            raise TypeError(f"{cls._node_type.__name__} does not define a 'fileclass'.")
+        file = dp[fileclass].get(identifier)
+        if file is None:
+            return None
+        return cls.from_dict(file.data)
 
 
 @dataclass_transform(field_specifiers=(dataclasses.Field, dataclasses.field))

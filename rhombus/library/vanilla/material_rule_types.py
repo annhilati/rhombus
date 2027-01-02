@@ -18,13 +18,13 @@ class MaterialRule(TypedDatapackNode, versions=(8, ...)):
     @classmethod
     def deserialize_toplevel(cls, data: JSONDict | str) -> Self:
         if cls is MaterialRule and isinstance(data, str):
-            return Reference.deserialize_inline(data)
+            return MaterialRule.Reference.deserialize_inline(data)
         return super(MaterialRule, cls).deserialize_toplevel(data)
 
     @classmethod
     def deserialize_inline(cls, data: JSONValue) -> Self:
         if isinstance(data, str):
-            return Reference.deserialize_inline(data)
+            return MaterialRule.Reference.deserialize_inline(data)
         return cls.deserialize_toplevel(data)
 
 
@@ -57,19 +57,3 @@ class condition(MaterialRule):
 class sequence(MaterialRule):
     id: ClassVar[str] = "minecraft:sequence"
     sequence: list[MaterialRule]
-
-
-# TODO: Some common abstraction for references would be awesome
-class Reference(MaterialRule):
-    target: str
-    definition: MaterialRule | None = None
-
-    def serialize_inline(self) -> str:
-        return self.target
-
-    @classmethod
-    def deserialize_inline(cls, data: JSONValue) -> Self:
-        if isinstance(data, str):
-            target = "minecraft:" + data if ":" not in data else data
-            return cls(target=target)
-        raise TypeError(f"Cannot deserialize Reference from type '{type(data).__name__}'")

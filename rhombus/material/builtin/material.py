@@ -5,7 +5,7 @@ import dataclasses
 from rhombus.core.deferred import Deferred
 from rhombus.std.builtin.rhombus_object import DeferredASTObject
 
-from rhombus.library.vanilla.material_rule_types import MaterialRule, Reference, sequence
+from rhombus.library.vanilla.material_rule_types import MaterialRule, sequence
 
 
 type AnyMaterial = Material | MaterialRule | Deferred[MaterialRule] | str
@@ -18,7 +18,7 @@ _ACTIVE_SCOPES: ContextVar[tuple[list[_ScopedRule], ...]] = ContextVar(
 
 
 @dataclasses.dataclass(frozen=False)
-class Material(DeferredASTObject):
+class Material(DeferredASTObject[MaterialRule]):
 
     AST: Deferred[MaterialRule]
 
@@ -33,18 +33,9 @@ class Material(DeferredASTObject):
             self.AST = Deferred.value(v)
         elif isinstance(v, str):
             identifier = "minecraft:" + v if ":" not in v else v
-            self.AST = Deferred.value(Reference(target=identifier))
+            self.AST = Deferred.value(MaterialRule.Reference(target=identifier))
         else:
             raise TypeError(f"Cannot resolve object of type {type(v).__name__} to a Material")
-
-    def __repr__(self) -> str:
-        return self.AST.__repr__()
-    
-    def named(self, identifier: str, /) -> Self:
-        ...
-
-    def build(self) -> MaterialRule:
-        return self.AST.build()
 
     @classmethod
     def _emit_to_scope(cls, target: "Material", rule: MaterialRule | Deferred[MaterialRule]) -> bool:
