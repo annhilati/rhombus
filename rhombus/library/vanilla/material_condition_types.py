@@ -47,7 +47,7 @@ class steep(MaterialCondition):
     
 class stone_depth(MaterialCondition):
     id: ClassVar[str] = "minecraft:stone_depth"
-    surface_style: Literal["floor", "ceiling"]
+    surface_type: Literal["floor", "ceiling"]
     offset: int
     add_surface_depth: bool
     secondary_depth_range: int

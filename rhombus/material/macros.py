@@ -84,8 +84,8 @@ def steep() -> Condition:
     return SimpleCondition(mct.steep())
 
 
-def stone_depth(surface_style: Literal["floor", "ceiling"], offset: int, add_surface_depth: bool, secondary_depth_range: int) -> Condition:
-    return SimpleCondition(mct.stone_depth(surface_style=surface_style, offset=offset, add_surface_depth=add_surface_depth, secondary_depth_range=secondary_depth_range))
+def stone_depth(surface_type: Literal["floor", "ceiling"], offset: int, add_surface_depth: bool, secondary_depth_range: int) -> Condition:
+    return SimpleCondition(mct.stone_depth(surface_type=surface_type, offset=offset, add_surface_depth=add_surface_depth, secondary_depth_range=secondary_depth_range))
 
 
 def it_rains() -> Condition:
